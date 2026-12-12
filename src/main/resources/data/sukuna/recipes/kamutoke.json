@@ -1,0 +1,25 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "pattern": [
+  " a ",
+  "bcb",
+  " d "
+ ],
+ "key": {
+  "a": {
+   "item": "minecraft:diamond"
+  },
+  "b": {
+   "item": "minecraft:gold_block"
+  },
+  "c": {
+   "item": "minecraft:lightning_rod"
+  },
+  "d": {
+   "item": "minecraft:iron_ingot"
+  }
+ },
+ "result": {
+  "item": "sukuna:kamutoke"
+ }
+}

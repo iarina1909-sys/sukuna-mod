@@ -1,0 +1,5 @@
+{
+ "type": "origins:simple",
+ "name": "Bleeding",
+ "description": "Кожен розріз викликає кровотечу на 3 секунди."
+}

@@ -1,0 +1,25 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "pattern": [
+  "aba",
+  "cdc",
+  "aba"
+ ],
+ "key": {
+  "a": {
+   "item": "minecraft:ancient_debris"
+  },
+  "b": {
+   "item": "minecraft:ghast_tear"
+  },
+  "c": {
+   "item": "minecraft:diamond"
+  },
+  "d": {
+   "item": "minecraft:netherite_ingot"
+  }
+ },
+ "result": {
+  "item": "sukuna:cursed_finger_14"
+ }
+}

@@ -1,0 +1,25 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "pattern": [
+  "aba",
+  "cdc",
+  "aba"
+ ],
+ "key": {
+  "a": {
+   "item": "minecraft:magma_cream"
+  },
+  "b": {
+   "item": "minecraft:rotten_flesh"
+  },
+  "c": {
+   "item": "minecraft:bone"
+  },
+  "d": {
+   "item": "minecraft:diamond"
+  }
+ },
+ "result": {
+  "item": "sukuna:cursed_finger_4"
+ }
+}

@@ -1,0 +1,31 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "pattern": [
+  "aba",
+  "cde",
+  "afa"
+ ],
+ "key": {
+  "a": {
+   "item": "minecraft:netherite_ingot"
+  },
+  "b": {
+   "item": "minecraft:heart_of_the_sea"
+  },
+  "c": {
+   "item": "minecraft:silence_armor_trim_smithing_template"
+  },
+  "d": {
+   "item": "minecraft:nether_star"
+  },
+  "e": {
+   "item": "minecraft:beacon"
+  },
+  "f": {
+   "item": "minecraft:totem_of_undying"
+  }
+ },
+ "result": {
+  "item": "sukuna:cursed_finger_20"
+ }
+}

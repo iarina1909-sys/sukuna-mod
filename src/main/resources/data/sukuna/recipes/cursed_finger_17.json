@@ -1,0 +1,25 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "pattern": [
+  "aba",
+  "cdc",
+  "aba"
+ ],
+ "key": {
+  "a": {
+   "item": "minecraft:netherite_ingot"
+  },
+  "b": {
+   "item": "minecraft:diamond"
+  },
+  "c": {
+   "item": "minecraft:blaze_rod"
+  },
+  "d": {
+   "item": "minecraft:netherite_upgrade_smithing_template"
+  }
+ },
+ "result": {
+  "item": "sukuna:cursed_finger_17"
+ }
+}

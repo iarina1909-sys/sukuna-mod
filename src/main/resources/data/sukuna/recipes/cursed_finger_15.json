@@ -1,0 +1,25 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "pattern": [
+  "aba",
+  "cdc",
+  "aba"
+ ],
+ "key": {
+  "a": {
+   "item": "minecraft:netherite_ingot"
+  },
+  "b": {
+   "item": "minecraft:diamond_block"
+  },
+  "c": {
+   "item": "minecraft:diamond"
+  },
+  "d": {
+   "item": "minecraft:nether_star"
+  }
+ },
+ "result": {
+  "item": "sukuna:cursed_finger_15"
+ }
+}

@@ -1,0 +1,26 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="All Rights Reserved"
+[[mods]]
+modId="sukuna"
+version="1.0.0"
+displayName="Sukuna: King of Curses"
+description="King of Curses and Poisons"
+[[dependencies.sukuna]]
+modId="forge"
+mandatory=true
+versionRange="[47,)"
+ordering="NONE"
+side="BOTH"
+[[dependencies.sukuna]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.20.1,1.21)"
+ordering="NONE"
+side="BOTH"
+[[dependencies.sukuna]]
+modId="origins"
+mandatory=false
+versionRange="[1.10,)"
+ordering="AFTER"
+side="BOTH"

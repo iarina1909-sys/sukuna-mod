@@ -1,0 +1,22 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "pattern": [
+  "aba",
+  "cbc",
+  "aba"
+ ],
+ "key": {
+  "a": {
+   "item": "minecraft:crying_obsidian"
+  },
+  "b": {
+   "item": "minecraft:ancient_debris"
+  },
+  "c": {
+   "item": "minecraft:diamond"
+  }
+ },
+ "result": {
+  "item": "sukuna:cursed_finger_13"
+ }
+}

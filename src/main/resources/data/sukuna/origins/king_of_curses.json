@@ -1,0 +1,20 @@
+{
+ "powers": [
+  "sukuna:cursed_body",
+  "sukuna:cursed_energy",
+  "sukuna:cursed_objects",
+  "sukuna:cursed_blood",
+  "sukuna:cannibalism",
+  "sukuna:bleeding",
+  "sukuna:wardrobe",
+  "sukuna:quadrumanous",
+  "sukuna:marker"
+ ],
+ "icon": {
+  "item": "sukuna:cursed_finger_1"
+ },
+ "order": 100,
+ "impact": 3,
+ "name": "King of Curses and Poisons",
+ "description": "A rejected child who forged a shell of rage and power for himself, becoming the King of Curses and the strongest in history - Ryomen Sukuna."
+}

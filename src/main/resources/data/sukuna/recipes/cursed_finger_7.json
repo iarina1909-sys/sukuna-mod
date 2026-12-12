@@ -1,0 +1,25 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "pattern": [
+  "aba",
+  "cdc",
+  "aba"
+ ],
+ "key": {
+  "a": {
+   "item": "minecraft:spectral_arrow"
+  },
+  "b": {
+   "item": "minecraft:iron_ingot"
+  },
+  "c": {
+   "item": "minecraft:gold_ingot"
+  },
+  "d": {
+   "item": "minecraft:diamond"
+  }
+ },
+ "result": {
+  "item": "sukuna:cursed_finger_7"
+ }
+}

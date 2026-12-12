@@ -1,0 +1,25 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "pattern": [
+  "aba",
+  "cdc",
+  "aba"
+ ],
+ "key": {
+  "a": {
+   "item": "minecraft:diamond"
+  },
+  "b": {
+   "item": "minecraft:gold_ingot"
+  },
+  "c": {
+   "item": "minecraft:ghast_tear"
+  },
+  "d": {
+   "item": "minecraft:crying_obsidian"
+  }
+ },
+ "result": {
+  "item": "sukuna:cursed_finger_10"
+ }
+}

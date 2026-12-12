@@ -1,0 +1,22 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "pattern": [
+  "a a",
+  "bcb",
+  "a a"
+ ],
+ "key": {
+  "a": {
+   "item": "minecraft:rotten_flesh"
+  },
+  "b": {
+   "item": "minecraft:magma_cream"
+  },
+  "c": {
+   "item": "minecraft:gold_ingot"
+  }
+ },
+ "result": {
+  "item": "sukuna:cursed_finger_5"
+ }
+}

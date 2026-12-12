@@ -1,0 +1,5 @@
+{
+ "type": "origins:simple",
+ "name": "Cannibalism",
+ "description": "ПКМ по жителю, у якого менше 4 сердець."
+}

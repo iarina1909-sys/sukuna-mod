@@ -1,0 +1,19 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "pattern": [
+  "aaa",
+  "aba",
+  "aaa"
+ ],
+ "key": {
+  "a": {
+   "item": "minecraft:rotten_flesh"
+  },
+  "b": {
+   "item": "minecraft:bone"
+  }
+ },
+ "result": {
+  "item": "sukuna:cursed_finger_1"
+ }
+}
