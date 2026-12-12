@@ -26,7 +26,7 @@ public class SukunaMod {
 
     static final DeferredRegister<Item> ITEMS = DeferredRegister.create(ForgeRegistries.ITEMS, ID);
     static final DeferredRegister<MobEffect> EFFECTS = DeferredRegister.create(ForgeRegistries.MOB_EFFECTS, ID);
-    static final DeferredRegister<SimpleParticleType> PARTICLES = DeferredRegister.create(ForgeRegistries.PARTICLE_TYPES, ID);
+    static final DeferredRegister<net.minecraft.core.particles.ParticleType<?>> PARTICLES = DeferredRegister.create(ForgeRegistries.PARTICLE_TYPES, ID);
     static final DeferredRegister<CreativeModeTab> TABS = DeferredRegister.create(Registries.CREATIVE_MODE_TAB, ID);
 
     public static final List<RegistryObject<Item>> FINGERS = new ArrayList<>();
