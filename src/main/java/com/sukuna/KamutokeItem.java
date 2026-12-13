@@ -34,7 +34,8 @@ public class KamutokeItem extends SwordItem {
                     LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(level);
                     if (bolt != null) {
                         bolt.moveTo(target.position());
-                        bolt.setCause(sp);
+                        bolt.setVisualOnly(true);
+                        Abilities.hit(sp, target, 8.0F);
                         level.addFreshEntity(bolt);
                         player.getCooldowns().addCooldown(this, 25 * 20);
                         player.swing(hand, true);

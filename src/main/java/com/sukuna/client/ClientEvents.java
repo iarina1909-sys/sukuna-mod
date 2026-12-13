@@ -33,7 +33,11 @@ public final class ClientEvents {
         if (mc.player == null || !ClientState.isSukuna(mc.player.getId())) return;
         while (ClientSetup.PRIMARY.consumeClick()) send(Abilities.PRIMARY);
         while (ClientSetup.SECONDARY.consumeClick()) send(Abilities.SECONDARY);
-        while (ClientSetup.EYES.consumeClick()) FourEyes.enabled = !FourEyes.enabled;
+        while (ClientSetup.EYES.consumeClick()) {
+            FourEyes.enabled = !FourEyes.enabled;
+            mc.player.displayClientMessage(net.minecraft.network.chat.Component.literal(
+                    "Чотири ока: " + (FourEyes.enabled ? "увімкнено" : "вимкнено")), true);
+        }
         // vanilla "Save toolbar" and "Load toolbar" keys
         while (mc.options.keySaveHotbarActivator.consumeClick()) send(Abilities.MODE);
         while (mc.options.keyLoadHotbarActivator.consumeClick())
@@ -118,6 +122,7 @@ public final class ClientEvents {
             String word = s.incantation() == 1 ? "scale of the dragon" : s.incantation() == 2 ? "Recoil" : "twin meteor";
             g.drawCenteredString(mc.font, "«" + word + "»", width / 2, height / 2 + 20, 0xFF4040);
         }
+        g.drawString(mc.font, "[" + ClientSetup.EYES.getTranslatedKeyMessage().getString() + "] чотири ока", 8, height - 57, 0x999999);
         int y = 8;
         for (String line : s.cooldowns().split("\n"))
             if (!line.isEmpty()) { g.drawString(mc.font, line, 8, y, 0xDDDDDD); y += 10; }

@@ -16,7 +16,7 @@ import net.minecraftforge.fml.common.Mod;
  */
 @Mod.EventBusSubscriber(modid = "sukuna", value = Dist.CLIENT)
 public final class FourEyes {
-    static boolean enabled = true;
+    static boolean enabled = false;
     private static final float[] YAW = {0, -90, 90, 45};
     private static final float[] PITCH = {0, 0, 0, 20};
     private static final int[] ORDER = {0, 1, 0, 2, 0, 3}; // the front view refreshes most often
