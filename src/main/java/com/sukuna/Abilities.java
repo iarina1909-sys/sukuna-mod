@@ -294,6 +294,7 @@ public final class Abilities {
 
     private static void strike(ServerPlayer p, LivingEntity t, float damage) {
         hit(p, t, flashBonus(p, t, damage));
+        t.clearFire(); // melee must never leave the target burning
         ((ServerLevel) t.level()).sendParticles(ParticleTypes.CRIT, t.getX(), t.getY(0.6), t.getZ(), 12, 0.3, 0.3, 0.3, 0.2);
     }
 
