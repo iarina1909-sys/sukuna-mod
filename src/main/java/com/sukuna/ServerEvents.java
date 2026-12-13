@@ -165,6 +165,15 @@ public final class ServerEvents {
         e.setCanceled(true);
     }
 
+    /** Nothing hit by Sukuna in melee mode stays on fire (the Hiten flame is the exception). */
+    @SubscribeEvent
+    public static void meleeNeverBurns(net.minecraftforge.event.entity.living.LivingHurtEvent e) {
+        if (!(e.getSource().getEntity() instanceof ServerPlayer p) || e.getEntity() == p) return;
+        if (!SukunaData.isActive(p) || !SukunaData.melee(p) || p.getMainHandItem().is(SukunaMod.HITEN.get())) return;
+        var target = e.getEntity();
+        for (int delay : new int[]{1, 2, 5, 10, 20}) Abilities.later(delay, target::clearFire);
+    }
+
     @SubscribeEvent
     public static void death(LivingDeathEvent e) {
         if (e.getEntity() instanceof ServerPlayer p) {
