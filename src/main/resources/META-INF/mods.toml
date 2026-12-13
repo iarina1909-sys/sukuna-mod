@@ -1,0 +1,20 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="All Rights Reserved"
+[[mods]]
+modId="kokushiboeyes"
+version="1.0.0"
+displayName="Kokushibo Six Eyes"
+description="Six-eyed wide view for the Kokushibo origin"
+[[dependencies.kokushiboeyes]]
+modId="forge"
+mandatory=true
+versionRange="[47,)"
+ordering="NONE"
+side="BOTH"
+[[dependencies.kokushiboeyes]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.20.1,1.21)"
+ordering="NONE"
+side="BOTH"
