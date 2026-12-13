@@ -12,7 +12,7 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 /** N turns the six eyes on and off. */
-@Mod.EventBusSubscriber(modid = "kokushiboeyes", value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
+@Mod.EventBusSubscriber(modid = "kokushiboorigin", value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class Keys {
     private static final KeyMapping TOGGLE = new KeyMapping("Шість очей", InputConstants.KEY_N, "Kokushibo");
 

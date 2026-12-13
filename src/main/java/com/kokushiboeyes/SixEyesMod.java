@@ -16,7 +16,7 @@ import net.minecraftforge.network.simple.SimpleChannel;
 
 import java.util.function.Supplier;
 
-@Mod("kokushiboeyes")
+@Mod("kokushiboorigin")
 public class SixEyesMod {
     record State(boolean kokushibo) { }
 

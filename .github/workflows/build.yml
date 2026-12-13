@@ -21,9 +21,9 @@ jobs:
           path: build/libs/*.jar
       - name: Check jar contents
         run: unzip -l build/libs/*.jar | grep -E 'META-INF/mods.toml|com/kokushiboeyes'
-      - name: Publish jar
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - name: Store the compiled jar on a branch
         run: |
-          gh release delete kokushibo-eyes --yes --cleanup-tag || true
-          gh release create kokushibo-eyes build/libs/*.jar --latest=false --title "Kokushibo six eyes (addon)" --notes "Put next to Kokushibo Origin" --target "$GITHUB_SHA"
+          mkdir out && cp build/libs/*.jar out/ && cd out
+          git init -q -b build-output && git add . 
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "compiled classes"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" build-output

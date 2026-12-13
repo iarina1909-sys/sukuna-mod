@@ -14,7 +14,7 @@ import net.minecraftforge.fml.common.Mod;
  * One continuous wide view: left, front and right are rendered in turn, turned by exactly the width
  * of one third of the screen, so that the three strips join without borders.
  */
-@Mod.EventBusSubscriber(modid = "kokushiboeyes", value = Dist.CLIENT)
+@Mod.EventBusSubscriber(modid = "kokushiboorigin", value = Dist.CLIENT)
 public final class SixEyesView {
     static boolean enabled = false;
     static boolean active; // told by the server
