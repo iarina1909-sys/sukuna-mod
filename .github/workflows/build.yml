@@ -1,5 +1,7 @@
 name: build
 on: [push, workflow_dispatch]
+permissions:
+  contents: write
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -17,3 +19,11 @@ jobs:
         with:
           name: sukuna-jar
           path: build/libs/*.jar
+      - name: Check jar contents
+        run: unzip -l build/libs/*.jar | grep -E 'META-INF/mods.toml|pack.mcmeta|com/sukuna/SukunaMod.class'
+      - name: Publish jar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete latest --yes --cleanup-tag || true
+          gh release create latest build/libs/*.jar --title "Sukuna mod (Forge 1.20.1)" --notes "Download the .jar below" --target "$GITHUB_SHA"
