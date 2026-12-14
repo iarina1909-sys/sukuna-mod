@@ -23,7 +23,10 @@ public final class Keys {
             var player = Minecraft.getInstance().player;
             if (t.phase != TickEvent.Phase.END || player == null) return;
             while (TOGGLE.consumeClick()) {
-                if (!SixEyesView.active) continue;
+                if (!SixEyesView.active) {
+                    player.displayClientMessage(Component.literal("Шість очей: origin Кокушібо не знайдено"), true);
+                    continue;
+                }
                 SixEyesView.enabled = !SixEyesView.enabled;
                 player.displayClientMessage(Component.literal("Шість очей: " + (SixEyesView.enabled ? "увімкнено" : "вимкнено")), true);
             }

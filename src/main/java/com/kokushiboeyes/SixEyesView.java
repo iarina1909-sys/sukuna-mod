@@ -11,39 +11,29 @@ import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
 /**
- * One continuous wide view: left, front and right are rendered in turn, turned by exactly the width
- * of one third of the screen, so that the three strips join without borders.
+ * Six eyes in three pairs: the screen is split into 2 columns x 3 rows. Each frame the world is
+ * rendered with one eye's angle and kept, then all six pictures are drawn with borders between them.
  */
 @Mod.EventBusSubscriber(modid = "kokushiboorigin", value = Dist.CLIENT)
 public final class SixEyesView {
-    static boolean enabled = false;
+    static boolean enabled = true;
     static boolean active; // told by the server
-    private static final double FOV = 112;         // vertical
-    private static final int[] SIDE = {0, -1, 0, 1}; // the front refreshes most often
-    private static final RenderTarget[] VIEWS = new RenderTarget[3]; // left, front, right
+    private static final float[] YAW = {-35, 35, -45, 45, -35, 35};
+    private static final float[] PITCH = {-25, -25, 0, 0, 25, 25};
+    private static final RenderTarget[] VIEWS = new RenderTarget[6];
     private static int step;
 
     private static boolean on() {
         Minecraft mc = Minecraft.getInstance();
-        return enabled && mc.player != null && mc.screen == null && !mc.options.hideGui
-                && mc.options.getCameraType().isFirstPerson() && active;
-    }
-
-    /** horizontal angle covered by one third of the screen */
-    private static float stripAngle() {
-        var window = Minecraft.getInstance().getWindow();
-        double aspect = (double) window.getWidth() / window.getHeight();
-        return (float) Math.toDegrees(2 * Math.atan(Math.tan(Math.toRadians(FOV / 2)) * aspect / 3));
-    }
-
-    @SubscribeEvent
-    public static void fov(ViewportEvent.ComputeFov e) {
-        if (on() && e.usedConfiguredFov()) e.setFOV(FOV);
+        return enabled && active && mc.player != null && mc.screen == null && !mc.options.hideGui
+                && mc.options.getCameraType().isFirstPerson();
     }
 
     @SubscribeEvent
     public static void angles(ViewportEvent.ComputeCameraAngles e) {
-        if (on()) e.setYaw(e.getYaw() + SIDE[step] * stripAngle());
+        if (!on()) return;
+        e.setYaw(e.getYaw() + YAW[step]);
+        e.setPitch(Math.max(-90, Math.min(90, e.getPitch() + PITCH[step])));
     }
 
     @SubscribeEvent
@@ -51,22 +41,30 @@ public final class SixEyesView {
         if (!on()) return;
         Minecraft mc = Minecraft.getInstance();
         RenderTarget main = mc.getMainRenderTarget();
-        int w = main.width, h = main.height, strip = w / 3;
-        for (int i = 0; i < 3; i++) {
-            if (VIEWS[i] == null) VIEWS[i] = new TextureTarget(strip, h, false, Minecraft.ON_OSX);
-            else if (VIEWS[i].width != strip || VIEWS[i].height != h) VIEWS[i].resize(strip, h, Minecraft.ON_OSX);
+        int w = main.width, h = main.height, cw = w / 2, ch = h / 3;
+        for (int i = 0; i < 6; i++) {
+            if (VIEWS[i] == null) VIEWS[i] = new TextureTarget(cw, ch, false, Minecraft.ON_OSX);
+            else if (VIEWS[i].width != cw || VIEWS[i].height != ch) VIEWS[i].resize(cw, ch, Minecraft.ON_OSX);
         }
-        int left = (w - strip) / 2;
-        copy(main.frameBufferId, left, left + strip, VIEWS[SIDE[step] + 1].frameBufferId, 0, strip, h);
-        for (int i = 0; i < 3; i++)
-            copy(VIEWS[i].frameBufferId, 0, strip, main.frameBufferId, i * strip, i == 2 ? w : (i + 1) * strip, h);
+        // a window is wider than the screen, so keep the middle two thirds of the height (no stretching)
+        copy(main.frameBufferId, 0, h / 6, w, h - h / 6, VIEWS[step].frameBufferId, 0, 0, cw, ch);
+        // framebuffer origin is bottom left, eye 0 is top left
+        for (int i = 0; i < 6; i++) {
+            int x = (i % 2) * cw, y = (2 - i / 2) * ch;
+            copy(VIEWS[i].frameBufferId, 0, 0, cw, ch, main.frameBufferId, x, y, x + cw, y + ch);
+        }
         main.bindWrite(true);
-        step = (step + 1) % SIDE.length;
+        int gw = mc.getWindow().getGuiScaledWidth(), gh = mc.getWindow().getGuiScaledHeight();
+        var g = e.getGuiGraphics();
+        g.fill(gw / 2 - 2, 0, gw / 2 + 2, gh, 0xFF1A0010);
+        g.fill(0, gh / 3 - 2, gw, gh / 3 + 2, 0xFF1A0010);
+        g.fill(0, gh * 2 / 3 - 2, gw, gh * 2 / 3 + 2, 0xFF1A0010);
+        step = (step + 1) % 6;
     }
 
-    private static void copy(int from, int x0, int x1, int to, int dx0, int dx1, int h) {
+    private static void copy(int from, int x0, int y0, int x1, int y1, int to, int dx0, int dy0, int dx1, int dy1) {
         GlStateManager._glBindFramebuffer(36008, from);
         GlStateManager._glBindFramebuffer(36009, to);
-        GlStateManager._glBlitFrameBuffer(x0, 0, x1, h, dx0, 0, dx1, h, 16384, 9729);
+        GlStateManager._glBlitFrameBuffer(x0, y0, x1, y1, dx0, dy0, dx1, dy1, 16384, 9729);
     }
 }
