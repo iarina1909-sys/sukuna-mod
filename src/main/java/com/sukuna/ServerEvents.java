@@ -154,6 +154,17 @@ public final class ServerEvents {
             e.setResult(Event.Result.DENY);
     }
 
+    @SubscribeEvent(priority = net.minecraftforge.eventbus.api.EventPriority.HIGH)
+    public static void kamutokeOnMob(PlayerInteractEvent.EntityInteract e) {
+        if (!(e.getEntity() instanceof ServerPlayer p) || !(e.getTarget() instanceof net.minecraft.world.entity.LivingEntity t)) return;
+        ItemStack stack = p.getItemInHand(e.getHand());
+        // the true form transformation is handled by the item itself
+        if (!(stack.getItem() instanceof KamutokeItem k)
+                || (SukunaData.isActive(p) && !SukunaData.trueForm(p) && SukunaData.fingers(p) >= 20 && p.getHealth() < 10.0F)) return;
+        k.strike(p, t, e.getHand());
+        e.setCanceled(true);
+    }
+
     @SubscribeEvent
     public static void cannibalism(PlayerInteractEvent.EntityInteract e) {
         if (!(e.getTarget() instanceof Villager v) || !(e.getEntity() instanceof ServerPlayer p)) return;

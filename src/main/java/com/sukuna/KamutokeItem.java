@@ -28,21 +28,26 @@ public class KamutokeItem extends SwordItem {
                 ServerEvents.reincarnate(sp);
                 return InteractionResultHolder.success(stack);
             }
-            if (!player.getCooldowns().isOnCooldown(this)) {
-                LivingEntity target = Abilities.lookTarget(sp, 24);
-                if (target != null) {
-                    LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(level);
-                    if (bolt != null) {
-                        bolt.moveTo(target.position());
-                        bolt.setVisualOnly(true);
-                        Abilities.hit(sp, target, 8.0F);
-                        level.addFreshEntity(bolt);
-                        player.getCooldowns().addCooldown(this, 25 * 20);
-                        player.swing(hand, true);
-                    }
-                }
-            }
+            LivingEntity target = Abilities.lookTarget(sp, 24);
+            if (target != null) strike(sp, target, hand);
+            else Abilities.say(sp, "Kamutoke: наведи приціл на моба");
         }
         return InteractionResultHolder.sidedSuccess(stack, level.isClientSide);
+    }
+
+    void strike(ServerPlayer sp, LivingEntity target, InteractionHand hand) {
+        if (sp.getCooldowns().isOnCooldown(this)) {
+            Abilities.say(sp, "Kamutoke перезаряджається");
+            return;
+        }
+        LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(sp.level());
+        if (bolt == null) return;
+        bolt.moveTo(target.position());
+        bolt.setCause(sp);
+        bolt.setVisualOnly(true);
+        sp.level().addFreshEntity(bolt);
+        Abilities.hit(sp, target, 10.0F);
+        sp.getCooldowns().addCooldown(this, 25 * 20);
+        sp.swing(hand, true);
     }
 }

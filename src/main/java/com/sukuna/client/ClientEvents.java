@@ -31,16 +31,31 @@ public final class ClientEvents {
         if (mc.isPaused()) return;
         ClientState.ticks++;
         if (mc.player == null || !ClientState.isSukuna(mc.player.getId())) return;
-        while (ClientSetup.PRIMARY.consumeClick()) send(Abilities.PRIMARY);
-        while (ClientSetup.SECONDARY.consumeClick()) send(Abilities.SECONDARY);
-        while (ClientSetup.EYES.consumeClick()) {
+    }
+
+    @SubscribeEvent
+    public static void key(InputEvent.Key e) {
+        if (e.getAction() == 1) press(k -> k.matches(e.getKey(), e.getScanCode()));
+    }
+
+    @SubscribeEvent
+    public static void mouse(InputEvent.MouseButton.Post e) {
+        if (e.getAction() == 1) press(k -> k.matchesMouse(e.getButton()));
+    }
+
+    private static void press(java.util.function.Predicate<net.minecraft.client.KeyMapping> hit) {
+        Minecraft mc = Minecraft.getInstance();
+        if (mc.screen != null || mc.player == null || !ClientState.isSukuna(mc.player.getId())) return;
+        if (hit.test(ClientSetup.PRIMARY)) send(Abilities.PRIMARY);
+        if (hit.test(ClientSetup.SECONDARY)) send(Abilities.SECONDARY);
+        if (hit.test(ClientSetup.EYES)) {
             FourEyes.enabled = !FourEyes.enabled;
             mc.player.displayClientMessage(net.minecraft.network.chat.Component.literal(
                     "Чотири ока: " + (FourEyes.enabled ? "увімкнено" : "вимкнено")), true);
         }
         // vanilla "Save toolbar" and "Load toolbar" keys
-        while (mc.options.keySaveHotbarActivator.consumeClick()) send(Abilities.MODE);
-        while (mc.options.keyLoadHotbarActivator.consumeClick())
+        if (hit.test(mc.options.keySaveHotbarActivator)) send(Abilities.MODE);
+        if (hit.test(mc.options.keyLoadHotbarActivator))
             send(mc.player.isShiftKeyDown() ? Abilities.INCANT : Abilities.FLASH);
     }
 
