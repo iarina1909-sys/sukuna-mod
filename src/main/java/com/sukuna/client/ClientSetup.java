@@ -15,9 +15,9 @@ import net.minecraftforge.fml.common.Mod;
 
 @Mod.EventBusSubscriber(modid = "sukuna", value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
 public final class ClientSetup {
-    static final KeyMapping PRIMARY = key("primary", InputConstants.KEY_R);
-    static final KeyMapping SECONDARY = key("secondary", InputConstants.KEY_V);
-    static final KeyMapping EYES = key("eyes", InputConstants.KEY_B);
+    static final KeyMapping PRIMARY = key("skill_a", InputConstants.KEY_J);
+    static final KeyMapping SECONDARY = key("skill_b", InputConstants.KEY_K);
+    static final KeyMapping EYES = key("eyes_toggle", InputConstants.KEY_H);
 
     private static KeyMapping key(String name, int code) {
         return new KeyMapping("key.sukuna." + name, code, "key.categories.sukuna");

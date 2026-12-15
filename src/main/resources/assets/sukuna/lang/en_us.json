@@ -24,7 +24,7 @@
  "itemGroup.sukuna": "Sukuna",
  "effect.sukuna.bleeding": "Bleeding",
  "key.categories.sukuna": "Sukuna",
- "key.sukuna.primary": "Primary ability",
- "key.sukuna.secondary": "Secondary ability",
- "key.sukuna.eyes": "Toggle four eyes"
+ "key.sukuna.skill_a": "Primary ability",
+ "key.sukuna.skill_b": "Secondary ability",
+ "key.sukuna.eyes_toggle": "Toggle four eyes"
 }

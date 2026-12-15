@@ -24,7 +24,7 @@
  "itemGroup.sukuna": "Sukuna",
  "effect.sukuna.bleeding": "Кровотеча",
  "key.categories.sukuna": "Sukuna",
- "key.sukuna.primary": "Здібність (primary)",
- "key.sukuna.secondary": "Здібність (secondary)",
- "key.sukuna.eyes": "Чотири ока вкл/викл"
+ "key.sukuna.skill_a": "Здібність (primary)",
+ "key.sukuna.skill_b": "Здібність (secondary)",
+ "key.sukuna.eyes_toggle": "Чотири ока вкл/викл"
 }
