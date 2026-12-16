@@ -27,7 +27,7 @@ import net.minecraft.world.phys.Vec3;
 import java.util.*;
 
 public final class Abilities {
-    public static final int PRIMARY = 0, SECONDARY = 1, MODE = 2, FLASH = 3, INCANT = 4, HUGA = 5;
+    public static final int PRIMARY = 0, SECONDARY = 1, MODE = 2, FLASH = 3, INCANT = 4, HUGA = 5, DOMAIN = 6, GRAB = 7;
     /** animation ids shared with the client */
     public static final int A_SLASH = 1, A_PUNCH = 2, A_KICK = 3, A_BARRAGE = 4, A_GRAB = 5, A_DOMAIN = 6, A_ARROW = 7;
 
@@ -62,7 +62,8 @@ public final class Abilities {
                 }
             }
             case FLASH -> {
-                if (melee && ready(p, "flash")) {
+                if (!melee) say(p, "Black flash: тільки в рукопашному режимі");
+                else if (ready(p, "flash")) {
                     SukunaData.setCooldown(p, "flash", 500);
                     SukunaData.tag(p).putLong("flashUntil", p.level().getGameTime() + 500);
                     say(p, "§cBlack flash: 25 секунд");
@@ -87,6 +88,16 @@ public final class Abilities {
                 else if (real) strongCleave(p);
                 else cleave(p);
             }
+            case DOMAIN -> {
+                if (melee) say(p, "Domain Expansion: перейди в режим розрізів");
+                else if (fingers < 3) say(p, "Domain Expansion: потрібно 3 пальці (є " + fingers + ")");
+                else domain(p);
+            }
+            case GRAB -> {
+                if (!melee) say(p, "Grab: перейди в рукопашний режим");
+                else if (fingers < 3) say(p, "Grab: потрібно 3 пальці (є " + fingers + ")");
+                else grab(p);
+            }
             case HUGA -> huga(p);
             default -> { }
         }
@@ -94,10 +105,14 @@ public final class Abilities {
     }
 
     private static void incant(ServerPlayer p) {
-        if (SukunaData.fingers(p) < 15 || SukunaData.melee(p) || !ready(p, "incant")) return;
-        int max = SukunaData.fingers(p) >= 20 ? 3 : 2;
-        int next = Math.min(max, SukunaData.incantation(p) + 1);
+        int f = SukunaData.fingers(p);
+        if (f < 15) { say(p, "Incantation: потрібно 15 пальців (є " + f + ")"); return; }
+        if (SukunaData.melee(p)) { say(p, "Incantation: тільки в режимі розрізів"); return; }
+        if (!ready(p, "incant")) return;
+        int max = f >= 20 ? 3 : 2, cur = SukunaData.incantation(p);
+        int next = cur >= max ? 0 : cur + 1;
         SukunaData.tag(p).putInt("incantation", next);
+        if (next == 0) { say(p, "Incantation скинуто"); return; }
         String word = next == 1 ? "scale of the dragon" : next == 2 ? "Recoil" : "twin meteor";
         p.server.getPlayerList().broadcastSystemMessage(Component.literal("§4§l«" + word + "»"), false);
     }
@@ -210,6 +225,9 @@ public final class Abilities {
         float damage = big ? 2.0F : 1.0F;
         ServerLevel level = p.serverLevel();
         Vec3 c = p.position();
+        final float castYaw = p.getYRot();
+        final Vec3 flat = new Vec3(-Math.sin(Math.toRadians(castYaw)), 0, Math.cos(Math.toRadians(castYaw)));
+        later(30, () -> DomainEntity.spawn(level, c.add(flat.scale(half * 0.9 + 2)), castYaw + 180, half, duration - 30));
         for (int i = 0; i < duration; i += 2) {
             final int tick = i;
             later(i, () -> {

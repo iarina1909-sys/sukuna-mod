@@ -26,5 +26,11 @@
  "key.categories.sukuna": "Sukuna",
  "key.sukuna.skill_a": "Primary ability",
  "key.sukuna.skill_b": "Secondary ability",
- "key.sukuna.eyes_toggle": "Toggle four eyes"
+ "key.sukuna.eyes_toggle": "Toggle four eyes",
+ "key.sukuna.mode_key": "Switch mode",
+ "key.sukuna.incantation_key": "Incantation",
+ "key.sukuna.flash_key": "Black flash",
+ "key.sukuna.domain_key": "Domain Expansion",
+ "key.sukuna.grab_key": "Grab",
+ "item.sukuna.malevolent_shrine": "Malevolent Shrine"
 }

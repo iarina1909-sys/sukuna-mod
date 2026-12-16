@@ -48,6 +48,11 @@ public final class ClientEvents {
         if (mc.screen != null || mc.player == null || !ClientState.isSukuna(mc.player.getId())) return;
         if (hit.test(ClientSetup.PRIMARY)) send(Abilities.PRIMARY);
         if (hit.test(ClientSetup.SECONDARY)) send(Abilities.SECONDARY);
+        if (hit.test(ClientSetup.MODE_KEY)) send(Abilities.MODE);
+        if (hit.test(ClientSetup.INCANT_KEY)) send(Abilities.INCANT);
+        if (hit.test(ClientSetup.FLASH_KEY)) send(Abilities.FLASH);
+        if (hit.test(ClientSetup.DOMAIN_KEY)) send(Abilities.DOMAIN);
+        if (hit.test(ClientSetup.GRAB_KEY)) send(Abilities.GRAB);
         if (hit.test(ClientSetup.EYES)) {
             FourEyes.enabled = !FourEyes.enabled;
             mc.player.displayClientMessage(net.minecraft.network.chat.Component.literal(
@@ -121,6 +126,7 @@ public final class ClientEvents {
     static void hud(GuiGraphics g, int width, int height) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.options.hideGui) return;
+        DomainFx.draw(g, width, height);
         Network.State s = ClientState.get(mc.player.getId());
         if (s == null || !s.active()) return;
         bar(g, 8, height - 22, s.energy() / 1000f, 0xFF3B6BFF);
@@ -137,11 +143,36 @@ public final class ClientEvents {
             String word = s.incantation() == 1 ? "scale of the dragon" : s.incantation() == 2 ? "Recoil" : "twin meteor";
             g.drawCenteredString(mc.font, "«" + word + "»", width / 2, height / 2 + 20, 0xFF4040);
         }
-        g.drawString(mc.font, "v1.1  [" + ClientSetup.PRIMARY.getTranslatedKeyMessage().getString() + "] [" + ClientSetup.SECONDARY.getTranslatedKeyMessage().getString() + "] скіли", 8, height - 69, 0x999999);
+        g.drawString(mc.font, "v1.2  [" + ClientSetup.PRIMARY.getTranslatedKeyMessage().getString() + "] [" + ClientSetup.SECONDARY.getTranslatedKeyMessage().getString() + "] скіли", 8, height - 69, 0x999999);
         g.drawString(mc.font, "[" + ClientSetup.EYES.getTranslatedKeyMessage().getString() + "] чотири ока", 8, height - 57, 0x999999);
+        hints(g, mc, s, width);
         int y = 8;
         for (String line : s.cooldowns().split("\n"))
             if (!line.isEmpty()) { g.drawString(mc.font, line, 8, y, 0xDDDDDD); y += 10; }
+    }
+
+    private static String k(net.minecraft.client.KeyMapping m) { return m.getTranslatedKeyMessage().getString(); }
+
+    /** What every key does right now, with the requirement when it is not available yet. */
+    private static void hints(GuiGraphics g, Minecraft mc, Network.State s, int width) {
+        java.util.List<String> l = new java.util.ArrayList<>();
+        String a = k(ClientSetup.PRIMARY), b = k(ClientSetup.SECONDARY);
+        l.add("§e[" + k(ClientSetup.MODE_KEY) + "] або [" + k(mc.options.keySaveHotbarActivator) + "]: режим " + (s.melee() ? "РУКОПАШНИЙ" : "РОЗРІЗИ"));
+        if (!s.melee()) {
+            l.add("[" + a + "] " + (s.trueForm() ? "Max dismantle" : s.incantation() == 1 ? "Dismantle (scale of the dragon)"
+                    : s.incantation() == 3 ? "Dismantle (twin meteor)" : "Dismantle"));
+            l.add("[" + b + "] " + (s.trueForm() ? "Strong cleave" : s.incantation() == 2 ? "Cleave (Recoil)" : "Cleave"));
+            l.add("[" + k(ClientSetup.DOMAIN_KEY) + "] Domain Expansion" + (s.fingers() >= 3 ? "" : " §8(3 пальці)"));
+            l.add("[" + k(ClientSetup.INCANT_KEY) + "] Incantation" + (s.fingers() >= 15 ? "" : " §8(15 пальців)"));
+            if (s.fingers() >= 15) l.add("ПКМ порожньою рукою: Fūga" + (s.ash() >= 100 ? "" : " §8(попіл " + s.ash() + "%)"));
+        } else {
+            l.add("[" + a + "] " + (s.trueForm() ? "Serious punch" : "Kick"));
+            l.add("[" + b + "] " + (s.trueForm() ? "Strongest black flash kick" : "Barrage"));
+            l.add("[" + k(ClientSetup.GRAB_KEY) + "] Grab" + (s.fingers() >= 3 ? "" : " §8(3 пальці)"));
+            l.add("[" + k(ClientSetup.FLASH_KEY) + "] Black flash (25 с)");
+        }
+        int y = 8;
+        for (String line : l) { g.drawString(mc.font, line, width - mc.font.width(line) - 8, y, 0xFFFFFF); y += 10; }
     }
 
     private static void bar(GuiGraphics g, int x, int y, float part, int color) {

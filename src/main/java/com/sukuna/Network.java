@@ -62,6 +62,8 @@ public final class Network {
                 {"domain", "Domain"}, {"huga", "Fūga"}, {"kick", "Kick"}, {"barrage", "Barrage"}, {"grab", "Grab"},
                 {"punch", "Serious punch"}, {"flashkick", "Black flash kick"}, {"flash", "Black flash"}, {"incant", "Incantation"}};
         StringBuilder cd = new StringBuilder();
+        long fl = SukunaData.tag(p).getLong("flashUntil") - p.level().getGameTime();
+        if (fl > 0) cd.append("§cBlack flash активний: ").append(fl / 20 + 1).append('\n');
         for (String[] s : skills) {
             long left = SukunaData.cooldownLeft(p, s[0]);
             if (left > 0) cd.append(s[1]).append(": ").append(left / 20 + 1).append('\n');

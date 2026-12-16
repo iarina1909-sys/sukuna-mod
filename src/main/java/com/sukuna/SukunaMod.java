@@ -39,6 +39,12 @@ public class SukunaMod {
     public static final RegistryObject<Item> KAMUTOKE = ITEMS.register("kamutoke", KamutokeItem::new);
     public static final RegistryObject<Item> HITEN = ITEMS.register("hiten", HitenItem::new);
 
+    static final DeferredRegister<net.minecraft.world.entity.EntityType<?>> ENTITIES = DeferredRegister.create(ForgeRegistries.ENTITY_TYPES, ID);
+    public static final RegistryObject<net.minecraft.world.entity.EntityType<DomainEntity>> DOMAIN = ENTITIES.register("domain", () ->
+            net.minecraft.world.entity.EntityType.Builder.<DomainEntity>of(DomainEntity::new, net.minecraft.world.entity.MobCategory.MISC)
+                    .sized(1.0F, 1.0F).noSave().noSummon().fireImmune().clientTrackingRange(12).updateInterval(20).build("domain"));
+    public static final RegistryObject<Item> SHRINE = ITEMS.register("malevolent_shrine", () -> new Item(new Item.Properties()));
+
     public static final RegistryObject<MobEffect> BLEEDING = EFFECTS.register("bleeding", BleedingEffect::new);
 
     public static final RegistryObject<SimpleParticleType> SLASH_H = PARTICLES.register("slash_h", () -> new SimpleParticleType(true));
@@ -63,6 +69,7 @@ public class SukunaMod {
         EFFECTS.register(bus);
         PARTICLES.register(bus);
         TABS.register(bus);
+        ENTITIES.register(bus);
         Network.register();
     }
 

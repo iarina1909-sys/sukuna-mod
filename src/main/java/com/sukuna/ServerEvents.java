@@ -240,6 +240,12 @@ public final class ServerEvents {
                     sync(p);
                     return 1;
                 })))
+                .then(Commands.literal("trueform").executes(c -> {
+                    ServerPlayer p = c.getSource().getPlayerOrException();
+                    SukunaData.tag(p).putInt("fingers", 20);
+                    reincarnate(p);
+                    return 1;
+                }))
                 .then(Commands.literal("charge").executes(c -> {
                     ServerPlayer p = c.getSource().getPlayerOrException();
                     SukunaData.tag(p).putInt("energy", SukunaData.MAX_ENERGY);

@@ -30,7 +30,10 @@ public final class ClientState {
         }
     }
 
-    public static void animate(Network.Anim a) { ANIMS.put(a.entity(), new int[]{a.anim(), ticks}); }
+    public static void animate(Network.Anim a) {
+        ANIMS.put(a.entity(), new int[]{a.anim(), ticks});
+        if (a.anim() == 6) DomainFx.startIfNear(a.entity());
+    }
 
     /** {anim id, progress 0..1} or null */
     static float[] anim(int id, float partial) {

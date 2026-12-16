@@ -26,5 +26,11 @@
  "key.categories.sukuna": "Sukuna",
  "key.sukuna.skill_a": "Здібність (primary)",
  "key.sukuna.skill_b": "Здібність (secondary)",
- "key.sukuna.eyes_toggle": "Чотири ока вкл/викл"
+ "key.sukuna.eyes_toggle": "Чотири ока вкл/викл",
+ "key.sukuna.mode_key": "Режим (розрізи / бій)",
+ "key.sukuna.incantation_key": "Incantation",
+ "key.sukuna.flash_key": "Black flash",
+ "key.sukuna.domain_key": "Domain Expansion",
+ "key.sukuna.grab_key": "Grab",
+ "item.sukuna.malevolent_shrine": "Malevolent Shrine"
 }
