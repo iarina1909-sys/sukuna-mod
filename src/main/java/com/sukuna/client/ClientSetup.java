@@ -18,11 +18,18 @@ public final class ClientSetup {
     static final KeyMapping PRIMARY = key("skill_a", InputConstants.KEY_J);
     static final KeyMapping SECONDARY = key("skill_b", InputConstants.KEY_K);
     static final KeyMapping EYES = key("eyes_toggle", InputConstants.KEY_H);
-    static final KeyMapping MODE_KEY = key("mode_key", InputConstants.KEY_U);
-    static final KeyMapping INCANT_KEY = key("incantation_key", InputConstants.KEY_I);
-    static final KeyMapping FLASH_KEY = key("flash_key", InputConstants.KEY_O);
-    static final KeyMapping DOMAIN_KEY = key("domain_key", InputConstants.KEY_Y);
-    static final KeyMapping GRAB_KEY = key("grab_key", InputConstants.KEY_M);
+
+    private static net.minecraft.client.KeyMapping find(String suffix, KeyMapping fallback) {
+        for (KeyMapping m : net.minecraft.client.Minecraft.getInstance().options.keyMappings)
+            if (m.getName().contains("origins") && m.getName().endsWith(suffix)) return m;
+        return fallback;
+    }
+
+    /** Origins' own "Primary Active Ability" key (own fallback key if Origins has none). */
+    static KeyMapping primary() { return find("primary_active", PRIMARY); }
+
+    /** Origins' own "Secondary Active Ability" key. */
+    static KeyMapping secondary() { return find("secondary_active", SECONDARY); }
 
     private static KeyMapping key(String name, int code) {
         return new KeyMapping("key.sukuna." + name, code, "key.categories.sukuna");
@@ -33,11 +40,6 @@ public final class ClientSetup {
         e.register(PRIMARY);
         e.register(SECONDARY);
         e.register(EYES);
-        e.register(MODE_KEY);
-        e.register(INCANT_KEY);
-        e.register(FLASH_KEY);
-        e.register(DOMAIN_KEY);
-        e.register(GRAB_KEY);
     }
 
     @SubscribeEvent
