@@ -14,7 +14,7 @@ import net.minecraftforge.fml.common.Mod;
 /** 4 eyes: the screen is split into 4 vertical parts, each one is a real view from its own eye. */
 @Mod.EventBusSubscriber(modid = "sukuna", value = Dist.CLIENT)
 public final class FourEyes {
-    static boolean enabled = false;
+    static boolean enabled = true;
     private static final int N = 4;
     private static final double FOV = 105; // vertical
     private static final RenderTarget[] VIEWS = new RenderTarget[N];
