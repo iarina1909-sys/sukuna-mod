@@ -227,7 +227,7 @@ public final class Abilities {
         Vec3 c = p.position();
         final float castYaw = p.getYRot();
         final Vec3 flat = new Vec3(-Math.sin(Math.toRadians(castYaw)), 0, Math.cos(Math.toRadians(castYaw)));
-        later(30, () -> DomainEntity.spawn(level, c.add(flat.scale(half * 0.9 + 2)), castYaw + 180, half, duration - 30));
+        later(30, () -> DomainEntity.spawn(level, c.add(flat.scale(half * 1.25 + 2)), castYaw + 180, half, duration - 30));
         for (int i = 0; i < duration; i += 2) {
             final int tick = i;
             later(i, () -> {
