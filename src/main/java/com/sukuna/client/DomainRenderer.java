@@ -30,7 +30,7 @@ public class DomainRenderer extends EntityRenderer<DomainEntity> {
     public void render(DomainEntity e, float yaw, float partial, PoseStack ps, MultiBufferSource buf, int light) {
         if (stack == null) stack = new ItemStack(SukunaMod.SHRINE.get());
         float age = e.tickCount + partial;
-        float s = e.size() * 1.28F;
+        float s = e.size() * 1.5F;
         float rise = Mth.clamp(age / 40F, 0, 1);
         rise = 1 - (1 - rise) * (1 - rise) * (1 - rise);
         float sink = 1 - Mth.clamp((e.life() - age) / 30F, 0, 1);
