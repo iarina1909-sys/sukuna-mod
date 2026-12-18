@@ -116,7 +116,7 @@ public final class ServerEvents {
         if (!SukunaData.isActive(p) || !p.isAlive()) return;
 
         if (p.tickCount % 40 == 0 && SukunaData.energy(p) < SukunaData.MAX_ENERGY)
-            SukunaData.tag(p).putInt("energy", SukunaData.energy(p) + 1);
+            SukunaData.tag(p).putInt("energy", Math.min(SukunaData.MAX_ENERGY, SukunaData.energy(p) + 5));
         if (p.tickCount % 20 == 0) refreshStats(p);
 
         // quadrumanous: no helmet, no chestplate

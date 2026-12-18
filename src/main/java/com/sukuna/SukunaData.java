@@ -5,7 +5,7 @@ import net.minecraft.world.entity.player.Player;
 
 /** All server side state of one player, saved inside the player file. */
 public final class SukunaData {
-    public static final int MAX_ENERGY = 1000;
+    public static final int MAX_ENERGY = 5000;
 
     public static CompoundTag tag(Player p) {
         CompoundTag root = p.getPersistentData();
@@ -14,7 +14,12 @@ public final class SukunaData {
             t.putInt("energy", MAX_ENERGY);
             root.put("sukuna", t);
         }
-        return root.getCompound("sukuna");
+        CompoundTag t = root.getCompound("sukuna");
+        if (!t.getBoolean("e5")) { // old saves had max 1000: refill to the new 5000 once
+            t.putBoolean("e5", true);
+            t.putInt("energy", MAX_ENERGY);
+        }
+        return t;
     }
 
     public static boolean isActive(Player p) { return tag(p).getBoolean("active"); }

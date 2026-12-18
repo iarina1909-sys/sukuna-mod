@@ -173,7 +173,7 @@ public final class Abilities {
         breakIncantation(p, 100);
         anim(p, A_SLASH);
         ServerLevel l = p.serverLevel();
-        for (int i = 0; i < 60; i++) {
+        for (int i = 0; i < 26; i++) {
             double x = p.getX() + (p.getRandom().nextDouble() - 0.5) * 8;
             double y = p.getY() + p.getRandom().nextDouble() * 3;
             double z = p.getZ() + (p.getRandom().nextDouble() - 0.5) * 8;
@@ -233,7 +233,7 @@ public final class Abilities {
             later(i, () -> {
                 if (!p.isAlive() || p.hasDisconnected() || p.serverLevel() != level) return;
                 Random r = new Random();
-                for (int n = 0; n < (big ? 30 : 14); n++) {
+                for (int n = 0; n < (big ? 10 : 6); n++) {
                     particle(level, randomSlash(p), c.x + (r.nextDouble() * 2 - 1) * half,
                             c.y + r.nextDouble() * 5, c.z + (r.nextDouble() * 2 - 1) * half);
                 }
@@ -434,6 +434,11 @@ public final class Abilities {
 
     private static void bleed(LivingEntity t) {
         if (t.isAlive()) t.addEffect(new MobEffectInstance(SukunaMod.BLEEDING.get(), 61, 0));
+        if (t.level() instanceof ServerLevel sl) { // two thin crossing cuts on the wound
+            double cy = t.getY() + t.getBbHeight() * 0.55;
+            sl.sendParticles(SukunaMod.SLASH_D1.get(), t.getX(), cy, t.getZ(), 1, 0, 0, 0, 0);
+            sl.sendParticles(SukunaMod.SLASH_D2.get(), t.getX(), cy, t.getZ(), 1, 0, 0, 0, 0);
+        }
     }
 
     private static void push(ServerPlayer p, LivingEntity t, double strength) {
@@ -486,12 +491,21 @@ public final class Abilities {
     }
 
     private static void slashFan(ServerPlayer p, double length, double width, ParticleOptions type) {
+        // thin anime-style cut lines scattered through the area instead of a regular grid of crescents
         Vec3 eye = p.getEyePosition(), f = p.getLookAngle(), r = right(p);
-        for (double d = 1.5; d <= length; d += 1.5)
-            for (double w = -width / 2 + 0.5; w <= width / 2; w += 1.5) {
-                Vec3 at = eye.add(f.scale(d)).add(r.scale(w));
-                particle(p.serverLevel(), type, at.x, at.y - 0.3, at.z);
-            }
+        int n = (int) Math.max(5, Math.min(18, length * width / 6));
+        for (int i = 0; i < n; i++) {
+            double d = 1.2 + p.getRandom().nextDouble() * (length - 1.2);
+            double w = (p.getRandom().nextDouble() - 0.5) * width;
+            double h = (p.getRandom().nextDouble() - 0.5) * 1.8;
+            Vec3 at = eye.add(f.scale(d)).add(r.scale(w));
+            ParticleOptions kind = i % 3 == 0 ? randomSlash(p) : type;
+            later(i % 4, () -> {
+                particle(p.serverLevel(), kind, at.x, at.y - 0.3 + h, at.z);
+                if (p.getRandom().nextInt(3) == 0)
+                    p.serverLevel().sendParticles(net.minecraft.core.particles.ParticleTypes.END_ROD, at.x, at.y - 0.3 + h, at.z, 2, 0.15, 0.15, 0.15, 0.02);
+            });
+        }
         sound(p, SoundEvents.PLAYER_ATTACK_SWEEP, 1.2F, 0.7F);
     }
 

@@ -124,8 +124,8 @@ public final class ClientEvents {
         DomainFx.draw(g, width, height);
         Network.State s = ClientState.get(mc.player.getId());
         if (s == null || !s.active()) return;
-        bar(g, 8, height - 22, s.energy() / 1000f, 0xFF3B6BFF);
-        g.drawString(mc.font, "Cursed energy " + s.energy(), 8, height - 33, 0xFFFFFF);
+        bar(g, 8, height - 22, s.energy() / 5000f, 0xFF3B6BFF);
+        g.drawString(mc.font, "Cursed energy " + s.energy() + "/5000", 8, height - 33, 0xFFFFFF);
         g.drawString(mc.font, (s.melee() ? "Рукопашний бій" : "Розрізи") + "  |  пальці " + s.fingers() + "/20"
                 + (s.trueForm() ? "  |  TRUE FORM" : ""), 8, height - 45, 0xFFB0B0);
         if (s.fingers() >= 15) {
@@ -138,7 +138,7 @@ public final class ClientEvents {
             String word = s.incantation() == 1 ? "scale of the dragon" : s.incantation() == 2 ? "Recoil" : "twin meteor";
             g.drawCenteredString(mc.font, "«" + word + "»", width / 2, height / 2 + 20, 0xFF4040);
         }
-        g.drawString(mc.font, "v1.3  [" + k(ClientSetup.primary()) + "] [" + k(ClientSetup.secondary()) + "] скіли", 8, height - 69, 0x999999);
+        g.drawString(mc.font, "v1.4  [" + k(ClientSetup.primary()) + "] [" + k(ClientSetup.secondary()) + "] скіли", 8, height - 69, 0x999999);
         g.drawString(mc.font, "[" + ClientSetup.EYES.getTranslatedKeyMessage().getString() + "] чотири ока", 8, height - 57, 0x999999);
         hints(g, mc, s, width);
         int y = 8;

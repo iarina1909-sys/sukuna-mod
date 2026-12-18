@@ -4,6 +4,7 @@ import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.blaze3d.pipeline.TextureTarget;
 import com.mojang.blaze3d.platform.GlStateManager;
 import net.minecraft.client.Minecraft;
+import net.minecraft.util.Mth;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.RenderGuiEvent;
 import net.minecraftforge.client.event.RenderLevelStageEvent;
@@ -11,12 +12,12 @@ import net.minecraftforge.client.event.ViewportEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-/** 4 eyes: the screen is split into 4 vertical parts, each one is a real view from its own eye. */
+/** Four eyes: a cross-shaped 2 x 2 grid, one real view per eye. */
 @Mod.EventBusSubscriber(modid = "sukuna", value = Dist.CLIENT)
 public final class FourEyes {
     static boolean enabled = true;
-    private static final int N = 4;
-    private static final double FOV = 105; // vertical
+    private static final int C = 2, R = 2, N = C * R;
+    private static final double FOV = 100; // vertical
     private static final RenderTarget[] VIEWS = new RenderTarget[N];
     private static int step;
 
@@ -26,10 +27,11 @@ public final class FourEyes {
                 && mc.options.getCameraType().isFirstPerson() && ClientState.isSukuna(mc.player.getId());
     }
 
-    private static float strip() {
+    /** {angle covered by one column, angle covered by one row} */
+    private static float[] cell() {
         var w = Minecraft.getInstance().getWindow();
-        double aspect = (double) w.getWidth() / w.getHeight();
-        return (float) Math.toDegrees(2 * Math.atan(Math.tan(Math.toRadians(FOV / 2)) * aspect / N));
+        double aspect = (double) w.getWidth() / w.getHeight(), t = Math.tan(Math.toRadians(FOV / 2));
+        return new float[]{(float) Math.toDegrees(2 * Math.atan(t * aspect / C)), (float) Math.toDegrees(2 * Math.atan(t / R))};
     }
 
     @SubscribeEvent
@@ -39,7 +41,11 @@ public final class FourEyes {
 
     @SubscribeEvent
     public static void angles(ViewportEvent.ComputeCameraAngles e) {
-        if (on()) e.setYaw(e.getYaw() + (step - (N - 1) / 2f) * strip());
+        if (!on()) return;
+        float[] a = cell();
+        int col = step % C, row = step / C;
+        e.setYaw(e.getYaw() + (col - (C - 1) / 2f) * a[0]);
+        e.setPitch(Mth.clamp(e.getPitch() + (row - (R - 1) / 2f) * a[1], -90, 90));
     }
 
     @SubscribeEvent
@@ -47,14 +53,17 @@ public final class FourEyes {
         if (e.getStage() != RenderLevelStageEvent.Stage.AFTER_LEVEL || !on()) return;
         Minecraft mc = Minecraft.getInstance();
         RenderTarget main = mc.getMainRenderTarget();
-        int w = main.width, h = main.height, sw = w / N;
+        int w = main.width, h = main.height, cw = w / C, ch = h / R;
         for (int i = 0; i < N; i++) {
-            if (VIEWS[i] == null) VIEWS[i] = new TextureTarget(sw, h, false, Minecraft.ON_OSX);
-            else if (VIEWS[i].width != sw || VIEWS[i].height != h) VIEWS[i].resize(sw, h, Minecraft.ON_OSX);
+            if (VIEWS[i] == null) VIEWS[i] = new TextureTarget(cw, ch, false, Minecraft.ON_OSX);
+            else if (VIEWS[i].width != cw || VIEWS[i].height != ch) VIEWS[i].resize(cw, ch, Minecraft.ON_OSX);
         }
-        int c = (w - sw) / 2;
-        copy(main.frameBufferId, c, c + sw, VIEWS[step].frameBufferId, 0, sw, h);
-        for (int i = 0; i < N; i++) copy(VIEWS[i].frameBufferId, 0, sw, main.frameBufferId, i * sw, (i + 1) * sw, h);
+        int sx = (w - cw) / 2, sy = (h - ch) / 2;
+        copy(main.frameBufferId, sx, sy, sx + cw, sy + ch, VIEWS[step].frameBufferId, 0, 0, cw, ch);
+        for (int i = 0; i < N; i++) {
+            int dx = (i % C) * cw, dy = (R - 1 - i / C) * ch; // the framebuffer origin is bottom left
+            copy(VIEWS[i].frameBufferId, 0, 0, cw, ch, main.frameBufferId, dx, dy, dx + cw, dy + ch);
+        }
         main.bindWrite(true);
         step = (step + 1) % N;
     }
@@ -62,16 +71,15 @@ public final class FourEyes {
     @SubscribeEvent
     public static void borders(RenderGuiEvent.Pre e) {
         if (!on()) return;
-        int gw = Minecraft.getInstance().getWindow().getGuiScaledWidth(), gh = Minecraft.getInstance().getWindow().getGuiScaledHeight();
-        for (int i = 1; i < N; i++) {
-            int x = gw * i / N;
-            e.getGuiGraphics().fill(x - 1, 0, x + 1, gh, 0xFF200008);
-        }
+        var win = Minecraft.getInstance().getWindow();
+        int gw = win.getGuiScaledWidth(), gh = win.getGuiScaledHeight();
+        e.getGuiGraphics().fill(gw / 2 - 1, 0, gw / 2 + 1, gh, 0xFF1A0006);
+        for (int i = 1; i < R; i++) e.getGuiGraphics().fill(0, gh * i / R - 1, gw, gh * i / R + 1, 0xFF1A0006);
     }
 
-    private static void copy(int from, int x0, int x1, int to, int dx0, int dx1, int h) {
+    private static void copy(int from, int x0, int y0, int x1, int y1, int to, int dx0, int dy0, int dx1, int dy1) {
         GlStateManager._glBindFramebuffer(36008, from);
         GlStateManager._glBindFramebuffer(36009, to);
-        GlStateManager._glBlitFrameBuffer(x0, 0, x1, h, dx0, 0, dx1, h, 16384, 9729);
+        GlStateManager._glBlitFrameBuffer(x0, y0, x1, y1, dx0, dy0, dx1, dy1, 16384, 9729);
     }
 }

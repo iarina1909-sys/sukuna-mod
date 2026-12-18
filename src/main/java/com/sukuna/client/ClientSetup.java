@@ -54,9 +54,9 @@ public final class ClientSetup {
 
     @SubscribeEvent
     public static void particles(RegisterParticleProvidersEvent e) {
-        e.registerSpriteSet(SukunaMod.SLASH_H.get(), s -> provider(s, 0F, 1.6F, 5));
-        e.registerSpriteSet(SukunaMod.SLASH_D1.get(), s -> provider(s, 0.7F, 1.6F, 5));
-        e.registerSpriteSet(SukunaMod.SLASH_D2.get(), s -> provider(s, -0.7F, 1.6F, 5));
+        e.registerSpriteSet(SukunaMod.SLASH_H.get(), s -> provider(s, 0F, 2.6F, 6));
+        e.registerSpriteSet(SukunaMod.SLASH_D1.get(), s -> provider(s, 0.5F, 2.6F, 6));
+        e.registerSpriteSet(SukunaMod.SLASH_D2.get(), s -> provider(s, -0.5F, 2.6F, 6));
         e.registerSpriteSet(SukunaMod.BLACK_FLASH.get(), s -> provider(s, 0F, 0.6F, 10));
     }
 
@@ -64,7 +64,7 @@ public final class ClientSetup {
         return (type, level, x, y, z, dx, dy, dz) -> {
             Glow p = new Glow(level, x, y, z);
             p.pickSprite(sprites);
-            p.setup(roll, size, life);
+            p.setup(roll + (level.random.nextFloat() - 0.5F) * 0.5F, size * (0.7F + level.random.nextFloat() * 0.7F), life);
             return p;
         };
     }
@@ -81,6 +81,16 @@ public final class ClientSetup {
             this.oRoll = angle;
             this.quadSize = size;
             this.lifetime = life;
+        }
+
+        @Override public void tick() {
+            super.tick();
+            this.alpha = Math.max(0F, 1F - (float) this.age / this.lifetime);
+        }
+
+        @Override public float getQuadSize(float partial) {
+            float t = (this.age + partial) / this.lifetime;
+            return this.quadSize * (0.85F + 0.3F * Math.min(1F, t * 3F)); // snaps out fast
         }
 
         @Override public ParticleRenderType getRenderType() { return ParticleRenderType.PARTICLE_SHEET_TRANSLUCENT; }
