@@ -103,20 +103,56 @@ public final class MonsterRender {
                     if (t != null) target = t.getPosition(pt).add(0, t.getBbHeight() * 0.5, 0);
                 }
             }
-            tentacle(vc, m, n, base, dir, target, time, k, light);
+            if (target != null) tentacle(vc, m, n, base, dir, target, time, k, light);
         }
+
+        // broad spotted flesh fronds rising from the back, like wings (three per side)
+        for (int sd = -1; sd <= 1; sd += 2)
+            for (int j = 0; j < 3; j++) {
+                Vec3 base = origin.add(0, (1.3 + 0.1 * j) * h, 0).add(side.scale(sd * (0.22 + 0.1 * j))).add(fwd.scale(-0.2));
+                Vec3 dir = side.scale(sd * (0.45 + 0.3 * j)).add(0, 1.0, 0).add(fwd.scale(-0.35)).normalize();
+                frond(vc, m, n, base, dir, side, fwd, sd, 2.7 - 0.45 * j, 0.5 - 0.06 * j, time, sd * 3 + j, light);
+            }
 
         if (!firstPerson) {
             Vec3 head = origin.add(0, 1.62 * h, 0);
             for (int s = -1; s <= 1; s += 2) {
-                // big bull-like horns: out from the temples, then curling up and forward
-                horn(vc, m, n, head.add(side.scale(0.2 * s)).add(0, 0.18, 0), side.scale(0.9 * s).add(0, 0.55, 0.0).add(fwd.scale(0.1)).normalize(),
-                        side.scale(-0.11 * s).add(0, 0.085, 0).add(fwd.scale(0.06)), 11, 0.2, 0.14f, light);
+                // thick crescent horns: out and up from the temples, the tips bend up and inward
+                horn(vc, m, n, head.add(side.scale(0.23 * s)).add(0, 0.12, 0).add(fwd.scale(0.03)), side.scale(0.85 * s).add(0, 0.5, 0).add(fwd.scale(0.15)).normalize(),
+                        side.scale(-0.075 * s).add(0, 0.095, 0), 9, 0.1, 0.13f, light);
                 // small horns on the forehead
-                horn(vc, m, n, head.add(side.scale(0.09 * s)).add(fwd.scale(0.15)).add(0, 0.3, 0), side.scale(0.2 * s).add(0, 1, 0).add(fwd.scale(0.4)).normalize(),
-                        fwd.scale(0.05), 5, 0.12, 0.06f, light);
+                horn(vc, m, n, head.add(side.scale(0.12 * s)).add(fwd.scale(-0.05)).add(0, 0.28, 0), side.scale(0.35 * s).add(0, 1, 0).add(fwd.scale(-0.2)).normalize(),
+                        side.scale(-0.03 * s).add(fwd.scale(0.04)), 6, 0.09, 0.07f, light);
             }
         }
+    }
+
+    /** A flat, wide, pointed sheet of flesh that curves outward and then hooks back in. */
+    private static void frond(VertexConsumer vc, Matrix4f m, Matrix3f n, Vec3 base, Vec3 dir0, Vec3 side, Vec3 fwd, int sd,
+                              double length, double halfWidth, double time, double seed, int light) {
+        final int segs = 14;
+        double segLen = length / segs;
+        Vec3[] pts = new Vec3[segs + 1];
+        pts[0] = base;
+        Vec3 d = dir0, p = base;
+        for (int i = 1; i <= segs; i++) {
+            double t = i / (double) segs;
+            double sway = Math.sin(time * 0.07 + seed + i * 0.35) * 0.04;
+            Vec3 bend = side.scale(sd * (t < 0.45 ? 0.07 : -0.12)).add(fwd.scale(-0.015 + sway)).add(0, t < 0.45 ? 0.0 : -0.035, 0);
+            d = d.add(bend).normalize();
+            p = p.add(d.scale(segLen));
+            pts[i] = p;
+        }
+        Vec3[] left = new Vec3[segs + 1], right = new Vec3[segs + 1];
+        for (int i = 0; i <= segs; i++) {
+            double t = i / (double) segs;
+            Vec3 dd = pts[Math.min(i + 1, segs)].subtract(pts[Math.max(i - 1, 0)]).normalize();
+            Vec3 nrm = fwd.add(side.scale(sd * t * 0.8)).normalize();
+            Vec3 w = dd.cross(nrm).normalize().scale(halfWidth * Math.sin(Math.PI * Math.pow(t, 0.75)) + 0.02);
+            left[i] = pts[i].add(w);
+            right[i] = pts[i].subtract(w);
+        }
+        for (int i = 0; i < segs; i++) quad(vc, m, n, left[i], right[i], right[i + 1], left[i + 1], FLESH, light);
     }
 
     private static void horn(VertexConsumer vc, Matrix4f m, Matrix3f n, Vec3 base, Vec3 dir, Vec3 curl, int segs, double len, float r0, int light) {
