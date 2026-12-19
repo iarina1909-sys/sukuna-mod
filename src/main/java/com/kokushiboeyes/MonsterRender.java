@@ -29,14 +29,16 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class MonsterRender {
     private static final ResourceLocation TEX = new ResourceLocation("kokushiboorigin", "textures/misc/kmonster.png");
     private static final int FLESH = 0, BONE = 1, EYE = 2;
-    private static final int TENTACLES = 6;
+    private static final int TENTACLES = 8;
     static final Set<Integer> MONSTERS = ConcurrentHashMap.newKeySet();
     /** key entity*8+tentacle -> {target entity id, game time when the lash ends} */
     static final Map<Long, long[]> LASH = new ConcurrentHashMap<>();
 
-    static void onState(int entity, boolean koku, boolean monster) {
+    static boolean tentacleMode;
+
+    static void onState(int entity, boolean koku, boolean monster, boolean tentacle) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player != null && entity == mc.player.getId()) SixEyesView.active = koku;
+        if (mc.player != null && entity == mc.player.getId()) { SixEyesView.active = koku; tentacleMode = monster && tentacle; }
         if (monster) MONSTERS.add(entity); else MONSTERS.remove(entity);
     }
 
@@ -89,9 +91,9 @@ public final class MonsterRender {
         Vec3 origin = new Vec3(x, y, z);
 
         for (int k = 0; k < TENTACLES; k++) {
-            double th = (k - (TENTACLES - 1) / 2.0) * 0.55;
-            Vec3 base = origin.add(0, (1.15 + 0.12 * (k % 2)) * h, 0).add(side.scale(Math.sin(th) * 0.35)).add(fwd.scale(-0.22));
-            Vec3 dir = fwd.scale(-Math.cos(th)).add(side.scale(Math.sin(th) * 1.3)).add(0, 0.9, 0).normalize();
+            double th = (k - (TENTACLES - 1) / 2.0) * 0.45;
+            Vec3 base = origin.add(0, (1.1 + 0.1 * (k % 2)) * h, 0).add(side.scale(Math.sin(th) * 0.35)).add(fwd.scale(-0.2));
+            Vec3 dir = fwd.scale(-Math.cos(th) * 0.8).add(side.scale(Math.sin(th) * 1.5)).add(0, 0.7 + 0.15 * (k % 2), 0).normalize();
             Vec3 target = null;
             long[] lash = LASH.get(p.getId() * 8L + k);
             if (lash != null) {
@@ -107,54 +109,81 @@ public final class MonsterRender {
         if (!firstPerson) {
             Vec3 head = origin.add(0, 1.62 * h, 0);
             for (int s = -1; s <= 1; s += 2) {
-                horn(vc, m, n, head.add(side.scale(0.2 * s)).add(0, 0.22, 0), side.scale(0.6 * s).add(0, 1, 0).normalize(), fwd, 9, 0.17, 0.075f, light);
-                horn(vc, m, n, head.add(side.scale(0.27 * s)).add(fwd.scale(0.1)).add(0, 0.05, 0), side.scale(1.1 * s).add(0, 0.35, 0).normalize(), fwd, 5, 0.12, 0.05f, light);
+                // big bull-like horns: out from the temples, then curling up and forward
+                horn(vc, m, n, head.add(side.scale(0.2 * s)).add(0, 0.18, 0), side.scale(0.9 * s).add(0, 0.55, 0.0).add(fwd.scale(0.1)).normalize(),
+                        side.scale(-0.11 * s).add(0, 0.085, 0).add(fwd.scale(0.06)), 11, 0.2, 0.14f, light);
+                // small horns on the forehead
+                horn(vc, m, n, head.add(side.scale(0.09 * s)).add(fwd.scale(0.15)).add(0, 0.3, 0), side.scale(0.2 * s).add(0, 1, 0).add(fwd.scale(0.4)).normalize(),
+                        fwd.scale(0.05), 5, 0.12, 0.06f, light);
             }
         }
     }
 
-    private static void horn(VertexConsumer vc, Matrix4f m, Matrix3f n, Vec3 base, Vec3 dir, Vec3 fwd, int segs, double len, float r0, int light) {
+    private static void horn(VertexConsumer vc, Matrix4f m, Matrix3f n, Vec3 base, Vec3 dir, Vec3 curl, int segs, double len, float r0, int light) {
         Vec3 p = base, d = dir;
         for (int i = 0; i < segs; i++) {
             Vec3 q = p.add(d.scale(len));
-            float ra = r0 * (1 - i / (float) segs), rb = r0 * (1 - (i + 1) / (float) segs);
+            float ra = r0 * (1 - 0.88f * i / segs), rb = r0 * (1 - 0.88f * (i + 1) / segs);
             prism(vc, m, n, p, q, ra, rb, BONE, light);
-            d = d.add(fwd.scale(-0.07)).add(0, 0.015, 0).normalize(); // curls back
+            if (i % 3 == 1 && i < segs - 2) prism(vc, m, n, p.add(d.scale(len * 0.4)), p.add(d.scale(len * 0.6)), ra * 1.25f, ra * 1.25f, BONE, light); // ridges
+            d = d.add(curl).normalize();
             p = q;
         }
     }
 
+    /** One chain of boxes that waves; returns its points. */
+    private static Vec3[] chain(VertexConsumer vc, Matrix4f m, Matrix3f n, Vec3 start, Vec3 dir0, int segs, double segLen, float r0,
+                                double time, double seed, int light, double droop) {
+        Vec3[] pts = new Vec3[segs + 1];
+        pts[0] = start;
+        Vec3 d = dir0, p = start;
+        for (int i = 1; i <= segs; i++) {
+            double ph = time * 0.13 + seed + i * 0.5;
+            Vec3 sd = d.cross(Math.abs(d.y) > 0.95 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0)).normalize();
+            d = d.add(sd.scale(Math.sin(ph) * 0.15)).add(0, Math.cos(ph * 0.8) * 0.09 - droop, 0).normalize();
+            p = p.add(d.scale(segLen));
+            pts[i] = p;
+        }
+        for (int i = 0; i < segs; i++) {
+            float ra = r0 * (1 - 0.85f * i / segs), rb = r0 * (1 - 0.85f * (i + 1) / segs);
+            prism(vc, m, n, pts[i], pts[i + 1], ra, rb, FLESH, light);
+        }
+        return pts;
+    }
+
     private static void tentacle(VertexConsumer vc, Matrix4f m, Matrix3f n, Vec3 base, Vec3 dir0, Vec3 target,
                                  double time, int k, int light) {
-        final int segs = 16;
-        Vec3[] pts = new Vec3[segs + 1];
-        pts[0] = base;
-        if (target != null) {
-            for (int i = 1; i <= segs; i++) {
+        final int segs = 18;
+        if (target != null) { // the lash: a thick straight tentacle to the victim
+            Vec3[] pts = new Vec3[segs + 1];
+            for (int i = 0; i <= segs; i++) {
                 double t = i / (double) segs;
                 pts[i] = base.add(target.subtract(base).scale(t)).add(0, Math.sin(Math.PI * t) * 0.35, 0);
             }
-        } else {
-            Vec3 d = dir0, p = base;
-            for (int i = 1; i <= segs; i++) {
-                double ph = time * 0.13 + k * 1.7 + i * 0.5;
-                Vec3 side = d.cross(Math.abs(d.y) > 0.95 ? new Vec3(1, 0, 0) : new Vec3(0, 1, 0)).normalize();
-                d = d.add(side.scale(Math.sin(ph) * 0.15)).add(0, Math.cos(ph * 0.8) * 0.09 - 0.045, 0).normalize();
-                p = p.add(d.scale(0.28));
-                pts[i] = p;
-            }
+            for (int i = 0; i < segs; i++)
+                prism(vc, m, n, pts[i], pts[i + 1], 0.12f * (1 - 0.6f * i / segs), 0.12f * (1 - 0.6f * (i + 1) / segs), FLESH, light);
+            cube(vc, m, n, pts[segs], 0.09f, EYE, light);
+            return;
         }
-        for (int i = 0; i < segs; i++) {
-            float ra = 0.09f * (1 - 0.8f * i / segs), rb = 0.09f * (1 - 0.8f * (i + 1) / segs);
-            prism(vc, m, n, pts[i], pts[i + 1], ra, rb, FLESH, light);
-            if (i % 4 == 2 && i < segs - 1) { // small bone spikes
-                Vec3 out = pts[i + 1].subtract(pts[i]).cross(new Vec3(0, 1, 0)).normalize().scale(0.14);
-                spike(vc, m, n, pts[i + 1], out, ra * 0.8f, light);
-                spike(vc, m, n, pts[i + 1], out.scale(-1), ra * 0.8f, light);
-            }
+        Vec3[] pts = chain(vc, m, n, base, dir0, segs, 0.3, 0.16f, time, k * 1.7, light, 0.04);
+        // two side branches, like the leaf-shaped growths of the real form
+        for (int j = 0; j < 2; j++) {
+            int at = 5 + j * 5;
+            Vec3 d = pts[at + 1].subtract(pts[at]).normalize();
+            Vec3 sd = d.cross(new Vec3(0, 1, 0)).normalize().scale(j == 0 ? 1 : -1);
+            Vec3 bd = d.add(sd.scale(0.9)).normalize();
+            Vec3[] br = chain(vc, m, n, pts[at], bd, 8 - j * 2, 0.26, 0.09f, time, k * 2.3 + j * 4, light, 0.05);
+            cube(vc, m, n, br[br.length - 1], 0.07f, EYE, light);
+            spike(vc, m, n, pts[at], sd.scale(0.2), 0.05f, light);
         }
-        cube(vc, m, n, pts[segs].add(pts[segs].subtract(pts[segs - 1]).normalize().scale(0.05)), 0.06f, EYE, light);
-        if (k % 2 == 0) cube(vc, m, n, pts[segs / 2], 0.045f, EYE, light);
+        for (int i = 3; i < segs - 1; i += 4) { // bone spikes
+            Vec3 out = pts[i + 1].subtract(pts[i]).cross(new Vec3(0, 1, 0)).normalize().scale(0.16);
+            spike(vc, m, n, pts[i + 1], out, 0.05f, light);
+            spike(vc, m, n, pts[i + 1], out.scale(-1), 0.05f, light);
+        }
+        cube(vc, m, n, pts[segs].add(pts[segs].subtract(pts[segs - 1]).normalize().scale(0.06)), 0.08f, EYE, light);
+        cube(vc, m, n, pts[segs / 2], 0.055f, EYE, light);
+        if (k % 2 == 0) cube(vc, m, n, pts[3], 0.05f, EYE, light);
     }
 
     // ----------------------------------------------------------------- geometry helpers

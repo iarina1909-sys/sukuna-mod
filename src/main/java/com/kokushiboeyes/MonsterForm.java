@@ -41,6 +41,10 @@ import java.util.concurrent.ConcurrentHashMap;
 public final class MonsterForm {
     static final Set<UUID> KOKU = ConcurrentHashMap.newKeySet();
     static final Set<UUID> MONSTER = ConcurrentHashMap.newKeySet();
+    /** players whose left click is the tentacles right now */
+    static final Set<UUID> TENT = ConcurrentHashMap.newKeySet();
+    private static final java.util.Map<UUID, Integer> HELD = new ConcurrentHashMap<>();
+    private static final java.util.Map<UUID, Integer> LAST = new ConcurrentHashMap<>();
     private static final UUID HP_MOD = UUID.fromString("5f0a7a6e-3c1b-4b7e-9a58-0c0ffee00a01");
 
     @SubscribeEvent(priority = EventPriority.LOWEST)
@@ -70,6 +74,8 @@ public final class MonsterForm {
 
     static void revert(ServerPlayer p) {
         boolean was = MONSTER.remove(p.getUUID());
+        TENT.remove(p.getUUID());
+        HELD.remove(p.getUUID());
         AttributeInstance hp = p.getAttribute(Attributes.MAX_HEALTH);
         if (hp != null) hp.removeModifier(HP_MOD);
         if (was) {
@@ -93,7 +99,66 @@ public final class MonsterForm {
     static void tick(ServerPlayer p) {
         if (!MONSTER.contains(p.getUUID())) return;
         if (p.tickCount % 40 == 0) buffs(p);
-        if (p.tickCount % 14 == 0) lash(p);
+        if (!TENT.contains(p.getUUID())) { if (p.tickCount % 14 == 0) lash(p); return; }
+        Integer h = HELD.get(p.getUUID());
+        if (h == null) return;
+        if (!(p.level().getEntity(h) instanceof LivingEntity t) || !t.isAlive() || t.distanceTo(p) > 24) { HELD.remove(p.getUUID()); return; }
+        Vec3 dest = p.getEyePosition().add(p.getLookAngle().scale(3.5)).subtract(0, t.getBbHeight() / 2, 0);
+        t.setDeltaMovement(dest.subtract(t.position()).scale(0.35));
+        t.hurtMarked = true;
+        t.fallDistance = 0;
+        if (p.tickCount % 3 == 0) { SixEyesMod.sendLash(p, t.getId(), 0); SixEyesMod.sendLash(p, t.getId(), 3); }
+    }
+
+    /** Save toolbar key: the left click becomes the tentacles (and back). */
+    static void toggle(ServerPlayer p) {
+        if (!MONSTER.contains(p.getUUID())) return;
+        boolean on = TENT.add(p.getUUID());
+        if (!on) { TENT.remove(p.getUUID()); HELD.remove(p.getUUID()); }
+        p.displayClientMessage(Component.literal(on ? "Тентаклі: M1 б'є, Shift+M1 хапає / кидає" : "Звичайний M1"), true);
+        SixEyesMod.sendState(p, true, true);
+    }
+
+    static void attack(ServerPlayer p, boolean sneak) {
+        UUID id = p.getUUID();
+        if (!MONSTER.contains(id) || !TENT.contains(id) || p.isSpectator()) return;
+        if (p.tickCount - LAST.getOrDefault(id, -99) < 6) return;
+        LAST.put(id, p.tickCount);
+        Integer held = HELD.get(id);
+        LivingEntity heldE = held != null && p.level().getEntity(held) instanceof LivingEntity h && h.isAlive() ? h : null;
+        if (sneak) {
+            if (heldE != null) { // throw
+                HELD.remove(id);
+                heldE.setDeltaMovement(p.getLookAngle().scale(1.8));
+                heldE.hurtMarked = true;
+                heldE.hurt(p.damageSources().playerAttack(p), 8.0F);
+                SixEyesMod.sendLash(p, heldE.getId(), 0);
+            } else {
+                LivingEntity t = target(p, 10);
+                if (t != null) { HELD.put(id, t.getId()); p.displayClientMessage(Component.literal("Схопив"), true); }
+            }
+            return;
+        }
+        LivingEntity t = heldE != null ? heldE : target(p, 8);
+        if (t == null) return;
+        t.hurt(p.damageSources().playerAttack(p), 8.0F);
+        Vec3 pull = p.position().subtract(t.position());
+        if (heldE == null && pull.length() > 3) { t.setDeltaMovement(pull.normalize().scale(0.5).add(0, 0.2, 0)); t.hurtMarked = true; }
+        for (int i = 0; i < 3; i++) SixEyesMod.sendLash(p, t.getId(), i * 2);
+        p.level().playSound(null, p.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1F, 0.6F);
+    }
+
+    private static LivingEntity target(ServerPlayer p, double range) {
+        Vec3 eye = p.getEyePosition(), end = eye.add(p.getLookAngle().scale(range));
+        LivingEntity best = null;
+        double bd = Double.MAX_VALUE;
+        for (LivingEntity e : p.level().getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(range), e -> e != p && e.isAlive()
+                && !(e instanceof net.minecraft.world.entity.TamableAnimal t && t.isTame())
+                && !(e instanceof Player o && (!p.server.isPvpAllowed() || o.isSpectator())))) {
+            var hit = e.getBoundingBox().inflate(0.35).clip(eye, end);
+            if (hit.isPresent() && eye.distanceToSqr(hit.get()) < bd) { bd = eye.distanceToSqr(hit.get()); best = e; }
+        }
+        return best;
     }
 
     /** The tentacles hit up to three enemies close by. */
