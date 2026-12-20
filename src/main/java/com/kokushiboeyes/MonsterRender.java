@@ -111,7 +111,7 @@ public final class MonsterRender {
             for (int j = 0; j < 3; j++) {
                 Vec3 base = origin.add(0, (1.3 + 0.1 * j) * h, 0).add(side.scale(sd * (0.22 + 0.1 * j))).add(fwd.scale(-0.2));
                 Vec3 dir = side.scale(sd * (0.45 + 0.3 * j)).add(0, 1.0, 0).add(fwd.scale(-0.35)).normalize();
-                frond(vc, m, n, base, dir, side, fwd, sd, 2.7 - 0.45 * j, 0.5 - 0.06 * j, time, sd * 3 + j, light);
+                frond(vc, m, n, base, dir, side, fwd, sd, 2.8 - 0.45 * j, 0.55 - 0.06 * j, time, sd * 3 + j, light);
             }
 
         if (!firstPerson) {
@@ -127,7 +127,7 @@ public final class MonsterRender {
         }
     }
 
-    /** A flat, wide, pointed sheet of flesh that curves outward and then hooks back in. */
+    /** A thick spiky tentacle that curves outward and then hooks back in. */
     private static void frond(VertexConsumer vc, Matrix4f m, Matrix3f n, Vec3 base, Vec3 dir0, Vec3 side, Vec3 fwd, int sd,
                               double length, double halfWidth, double time, double seed, int light) {
         final int segs = 14;
@@ -143,16 +143,31 @@ public final class MonsterRender {
             p = p.add(d.scale(segLen));
             pts[i] = p;
         }
-        Vec3[] left = new Vec3[segs + 1], right = new Vec3[segs + 1];
-        for (int i = 0; i <= segs; i++) {
-            double t = i / (double) segs;
-            Vec3 dd = pts[Math.min(i + 1, segs)].subtract(pts[Math.max(i - 1, 0)]).normalize();
-            Vec3 nrm = fwd.add(side.scale(sd * t * 0.8)).normalize();
-            Vec3 w = dd.cross(nrm).normalize().scale(halfWidth * Math.sin(Math.PI * Math.pow(t, 0.75)) + 0.02);
-            left[i] = pts[i].add(w);
-            right[i] = pts[i].subtract(w);
+        // thick, round, brown tentacle with bone spikes all around
+        float r0 = (float) (halfWidth * 0.45);
+        for (int i = 0; i < segs; i++) {
+            double t0 = i / (double) segs, t1 = (i + 1) / (double) segs;
+            prism(vc, m, n, pts[i], pts[i + 1], r0 * (1 - 0.88f * (float) t0), r0 * (1 - 0.88f * (float) t1), FLESH, light);
+            if (i % 2 == 1 && i < segs - 1) {
+                Vec3 dd = pts[i + 1].subtract(pts[i]).normalize();
+                Vec3 o1 = dd.cross(new Vec3(0, 1, 0)).normalize();
+                Vec3 o2 = dd.cross(o1).normalize();
+                double len = 0.26 * (1 - 0.6 * t0);
+                float w = r0 * (1 - 0.88f * (float) t0) * 0.6f;
+                spike(vc, m, n, pts[i], o1.scale(len), w, light);
+                spike(vc, m, n, pts[i], o1.scale(-len), w, light);
+                spike(vc, m, n, pts[i], o2.scale(len), w, light);
+                spike(vc, m, n, pts[i], o2.scale(-len), w, light);
+            }
+            if (i == 4 || i == 8) { // side branches
+                Vec3 dd = pts[i + 1].subtract(pts[i]).normalize();
+                Vec3 o1 = dd.cross(new Vec3(0, 1, 0)).normalize().scale(i == 4 ? 1 : -1);
+                Vec3[] br = chain(vc, m, n, pts[i], dd.add(o1.scale(0.9)).normalize(), 6, 0.2, r0 * 0.55f, time, seed + i, light, 0.05);
+                for (int q = 1; q < br.length - 1; q += 2) spike(vc, m, n, br[q], br[q].subtract(br[q - 1]).cross(new Vec3(0, 1, 0)).normalize().scale(0.14), 0.04f, light);
+                spike(vc, m, n, br[br.length - 1], br[br.length - 1].subtract(br[br.length - 2]).normalize().scale(0.18), 0.04f, light);
+            }
         }
-        for (int i = 0; i < segs; i++) quad(vc, m, n, left[i], right[i], right[i + 1], left[i + 1], FLESH, light);
+        spike(vc, m, n, pts[segs], pts[segs].subtract(pts[segs - 1]).normalize().scale(0.3), r0 * 0.3f, light);
     }
 
     private static void horn(VertexConsumer vc, Matrix4f m, Matrix3f n, Vec3 base, Vec3 dir, Vec3 curl, int segs, double len, float r0, int light) {
