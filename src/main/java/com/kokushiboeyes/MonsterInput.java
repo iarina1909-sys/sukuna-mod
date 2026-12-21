@@ -30,8 +30,8 @@ public final class MonsterInput {
     static String hint() {
         Minecraft mc = Minecraft.getInstance();
         String p = name(origins(true)), s = name(origins(false)), x = name(mc.options.keyLoadHotbarActivator);
-        return "Монстр: [" + p + "] вал, [" + s + "] хватка, Shift+[" + p + "] вибух, Shift+[" + s + "] пожирання, [" + x + "] кільцевий хвіст, ["
-                + name(mc.options.keySaveHotbarActivator) + "] тентаклі";
+        return "Monster skills: [" + p + "] Impaling Thorns, [" + s + "] Predator Lunge, Shift+[" + p + "] Devouring Vortex, Shift+[" + s
+                + "] Blood Frenzy, [" + x + "] Crescent Tempest, [" + name(mc.options.keySaveHotbarActivator) + "] tentacle mode";
     }
 
     @SubscribeEvent
