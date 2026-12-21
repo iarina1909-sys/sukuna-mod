@@ -38,7 +38,11 @@ public final class MonsterRender {
 
     static void onState(int entity, boolean koku, boolean monster, boolean tentacle) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.player != null && entity == mc.player.getId()) { SixEyesView.active = koku; tentacleMode = monster && tentacle; }
+        if (mc.player != null && entity == mc.player.getId()) {
+            SixEyesView.active = koku;
+            tentacleMode = monster && tentacle;
+            if (monster && !MONSTERS.contains(entity)) mc.player.displayClientMessage(net.minecraft.network.chat.Component.literal(MonsterInput.hint()), false);
+        }
         if (monster) MONSTERS.add(entity); else MONSTERS.remove(entity);
     }
 
@@ -107,10 +111,10 @@ public final class MonsterRender {
         }
 
         // broad spotted flesh fronds rising from the back, like wings (three per side)
-        for (int sd = -1; sd <= 1; sd += 2)
-            for (int j = 0; j < 3; j++) {
-                Vec3 base = origin.add(0, (1.3 + 0.1 * j) * h, 0).add(side.scale(sd * (0.22 + 0.1 * j))).add(fwd.scale(-0.2));
-                Vec3 dir = side.scale(sd * (0.45 + 0.3 * j)).add(0, 1.0, 0).add(fwd.scale(-0.35)).normalize();
+        if (!firstPerson) for (int sd = -1; sd <= 1; sd += 2)
+            for (int j = 0; j < 3; j++) { // never in first person, so the view stays free
+                Vec3 base = origin.add(0, (1.3 + 0.1 * j) * h, 0).add(side.scale(sd * (0.3 + 0.15 * j))).add(fwd.scale(-0.2));
+                Vec3 dir = side.scale(sd * (0.8 + 0.3 * j)).add(0, 0.9, 0).add(fwd.scale(-0.12)).normalize();
                 frond(vc, m, n, base, dir, side, fwd, sd, 2.8 - 0.45 * j, 0.55 - 0.06 * j, time, sd * 3 + j, light);
             }
 

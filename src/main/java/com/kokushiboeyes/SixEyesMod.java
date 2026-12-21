@@ -21,6 +21,7 @@ public class SixEyesMod {
     record State(int entity, boolean kokushibo, boolean monster, boolean tentacle) { }
     record Attack(boolean sneak) { }
     record Toggle() { }
+    record Skill(int id) { }
     record Lash(int entity, int target, int tentacle) { }
 
     static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
@@ -52,6 +53,13 @@ public class SixEyesMod {
                 .consumerMainThread((Toggle m, Supplier<NetworkEvent.Context> c) -> {
                     ServerPlayer p = c.get().getSender();
                     if (p != null) MonsterForm.toggle(p);
+                }).add();
+        CHANNEL.messageBuilder(Skill.class, 4, NetworkDirection.PLAY_TO_SERVER)
+                .encoder((m, b) -> b.writeVarInt(m.id()))
+                .decoder(b -> new Skill(b.readVarInt()))
+                .consumerMainThread((Skill m, Supplier<NetworkEvent.Context> c) -> {
+                    ServerPlayer p = c.get().getSender();
+                    if (p != null) MonsterForm.skill(p, m.id());
                 }).add();
         MinecraftForge.EVENT_BUS.addListener(this::tick);
     }
