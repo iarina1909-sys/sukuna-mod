@@ -138,7 +138,7 @@ public final class ClientEvents {
             String word = s.incantation() == 1 ? "scale of the dragon" : s.incantation() == 2 ? "Recoil" : "twin meteor";
             g.drawCenteredString(mc.font, "«" + word + "»", width / 2, height / 2 + 20, 0xFF4040);
         }
-        g.drawString(mc.font, "v1.4  [" + k(ClientSetup.primary()) + "] [" + k(ClientSetup.secondary()) + "] скіли", 8, height - 69, 0x999999);
+        g.drawString(mc.font, "v1.5  [" + k(ClientSetup.primary()) + "] [" + k(ClientSetup.secondary()) + "] скіли", 8, height - 69, 0x999999);
         g.drawString(mc.font, "[" + ClientSetup.EYES.getTranslatedKeyMessage().getString() + "] чотири ока", 8, height - 57, 0x999999);
         hints(g, mc, s, width);
         int y = 8;
