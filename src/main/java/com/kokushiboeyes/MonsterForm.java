@@ -79,6 +79,10 @@ public final class MonsterForm {
         TENT.remove(p.getUUID());
         HELD.remove(p.getUUID());
         RING.remove(p.getUUID());
+        LUNGE.remove(p.getUUID());
+        THORNS.remove(p.getUUID());
+        VORTEX.remove(p.getUUID());
+        FRENZY.remove(p.getUUID());
         p.removeTag("kmonster");
         AttributeInstance hp = p.getAttribute(Attributes.MAX_HEALTH);
         if (hp != null) hp.removeModifier(HP_MOD);
@@ -106,9 +110,10 @@ public final class MonsterForm {
             return;
         }
         if (p.tickCount % 20 == 0) dropKatana(p);
-        ring(p);
+        skillsTick(p);
         if (p.tickCount % 40 == 0) buffs(p);
-        if (!TENT.contains(p.getUUID())) { if (p.tickCount % 60 == 0) lash(p); return; }
+        boolean frenzy = FRENZY.getOrDefault(p.getUUID(), 0L) > p.level().getGameTime();
+        if (!TENT.contains(p.getUUID())) { if (p.tickCount % (frenzy ? 20 : 60) == 0) lash(p); return; }
         Integer h = HELD.get(p.getUUID());
         if (h == null) return;
         if (!(p.level().getEntity(h) instanceof LivingEntity t) || !t.isAlive() || t.distanceTo(p) > 24) { HELD.remove(p.getUUID()); return; }
@@ -122,8 +127,16 @@ public final class MonsterForm {
     // ------------------------------------------------------------------ monster skills
     private static final java.util.Map<String, Long> CD = new ConcurrentHashMap<>();
     private static final java.util.Map<UUID, Integer> RING = new ConcurrentHashMap<>();
-    private static final String[] NAMES = {"Місячний вал", "Хватка тентаклів", "Кривавий вибух", "Пожирання", "Кільцевий хвіст"};
-    private static final int[] COOLDOWN = {40, 100, 160, 200, 400};
+    private static final java.util.Map<UUID, Long> FRENZY = new ConcurrentHashMap<>();
+    private static final java.util.Map<UUID, Lunge> LUNGE = new ConcurrentHashMap<>();
+    private static final java.util.Map<UUID, Thorns> THORNS = new ConcurrentHashMap<>();
+    private static final java.util.Map<UUID, Vortex> VORTEX = new ConcurrentHashMap<>();
+    private static final String[] NAMES = {"Impaling Thorns", "Predator Lunge", "Devouring Vortex", "Blood Frenzy", "Crescent Tempest"};
+    private static final int[] COOLDOWN = {100, 80, 300, 500, 600};
+
+    private static final class Lunge { int left = 8; final Set<Integer> hit = new java.util.HashSet<>(); }
+    private static final class Thorns { int step = 0; Vec3 origin, dir; final Set<Integer> hit = new java.util.HashSet<>(); }
+    private static final class Vortex { int left = 40; Vec3 center; }
 
     static void skill(ServerPlayer p, int id) {
         UUID u = p.getUUID();
@@ -131,59 +144,40 @@ public final class MonsterForm {
         long now = p.level().getGameTime();
         String key = u + ":" + id;
         long ready = CD.getOrDefault(key, 0L);
-        if (ready > now) { say(p, NAMES[id] + ": перезарядка " + ((ready - now) / 20 + 1) + " с"); return; }
+        if (ready > now) { say(p, NAMES[id] + ": " + ((ready - now) / 20 + 1) + " s"); return; }
         ServerLevel l = p.serverLevel();
-        Vec3 eye = p.getEyePosition(), look = p.getLookAngle();
+        Vec3 look = p.getLookAngle();
+        Vec3 flat = new Vec3(look.x, 0, look.z);
+        flat = flat.lengthSqr() < 1.0E-4 ? new Vec3(0, 0, 1) : flat.normalize();
         switch (id) {
-            case 0 -> { // crescent wave
-                for (int i = 1; i <= 11; i++) {
-                    Vec3 at = eye.add(look.scale(i)).add(0, -0.3, 0);
-                    l.sendParticles(ParticleTypes.SWEEP_ATTACK, at.x, at.y, at.z, 1, 0.3, 0.5, 0.3, 0);
-                    l.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, at.x, at.y, at.z, 2, 0.3, 0.6, 0.3, 0.02);
-                }
-                for (LivingEntity t : inFront(p, 11, 3.5)) hit(p, t, 10.0F);
-                l.playSound(null, p.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1.5F, 0.5F);
+            case 0 -> { // a line of bone thorns bursts out of the ground one after another
+                Thorns t = new Thorns();
+                t.origin = p.position();
+                t.dir = flat;
+                THORNS.put(u, t);
+                l.playSound(null, p.blockPosition(), SoundEvents.WARDEN_ATTACK_IMPACT, SoundSource.PLAYERS, 1F, 0.8F);
             }
-            case 1 -> { // grasp: pull the nearest enemies in
-                List<LivingEntity> list = around(p, 9);
-                if (list.isEmpty()) { say(p, "Нікого поруч"); return; }
-                for (int i = 0; i < Math.min(5, list.size()); i++) {
-                    LivingEntity t = list.get(i);
-                    hit(p, t, 4.0F);
-                    t.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 1));
-                    Vec3 pull = p.position().subtract(t.position());
-                    if (pull.length() > 2) { t.setDeltaMovement(pull.normalize().scale(0.9).add(0, 0.2, 0)); t.hurtMarked = true; }
-                    SixEyesMod.sendLash(p, t.getId(), (i % 4) * 2);
-                }
-                l.playSound(null, p.blockPosition(), SoundEvents.ENDER_DRAGON_FLAP, SoundSource.PLAYERS, 1.2F, 0.6F);
+            case 1 -> { // dash through everything in front
+                LUNGE.put(u, new Lunge());
+                p.setDeltaMovement(flat.scale(2.1).add(0, 0.2, 0));
+                p.hurtMarked = true;
+                l.playSound(null, p.blockPosition(), SoundEvents.ENDER_DRAGON_FLAP, SoundSource.PLAYERS, 1.5F, 0.7F);
             }
-            case 2 -> { // eruption of spikes around
-                for (LivingEntity t : around(p, 6)) {
-                    hit(p, t, 12.0F);
-                    t.setDeltaMovement(0, 0.9, 0);
-                    t.hurtMarked = true;
-                }
-                for (int i = 0; i < 40; i++) {
-                    double a = p.getRandom().nextDouble() * Math.PI * 2, r = p.getRandom().nextDouble() * 6;
-                    l.sendParticles(ParticleTypes.CRIT, p.getX() + Math.cos(a) * r, p.getY() + 0.2, p.getZ() + Math.sin(a) * r, 4, 0.1, 0.8, 0.1, 0.1);
-                }
-                l.sendParticles(ParticleTypes.EXPLOSION, p.getX(), p.getY() + 0.5, p.getZ(), 3, 1.5, 0.2, 1.5, 0);
-                l.playSound(null, p.blockPosition(), SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 0.8F, 0.7F);
+            case 2 -> { // gravity well in front, then a burst
+                Vortex v = new Vortex();
+                v.center = p.position().add(flat.scale(6)).add(0, 1, 0);
+                VORTEX.put(u, v);
+                l.playSound(null, p.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 1.5F, 0.5F);
             }
-            case 3 -> { // devour: drain life from the closest enemies
-                List<LivingEntity> list = around(p, 5);
-                if (list.isEmpty()) { say(p, "Нікого поруч"); return; }
-                for (int i = 0; i < Math.min(3, list.size()); i++) {
-                    LivingEntity t = list.get(i);
-                    hit(p, t, 4.0F);
-                    p.heal(3.0F);
-                    SixEyesMod.sendLash(p, t.getId(), i * 2);
-                    l.sendParticles(ParticleTypes.DAMAGE_INDICATOR, t.getX(), t.getY() + t.getBbHeight() / 2, t.getZ(), 6, 0.3, 0.3, 0.3, 0.1);
-                }
-                l.playSound(null, p.blockPosition(), SoundEvents.GENERIC_EAT, SoundSource.PLAYERS, 1.5F, 0.5F);
+            case 3 -> { // frenzy: faster, stronger, the tentacles strike every second and heal him
+                FRENZY.put(u, now + 200);
+                p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 200, 2, false, false));
+                p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 200, 3, false, false));
+                l.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, p.getX(), p.getY() + 1, p.getZ(), 60, 0.6, 1, 0.6, 0.1);
+                l.playSound(null, p.blockPosition(), SoundEvents.WITHER_SPAWN, SoundSource.PLAYERS, 0.8F, 1.3F);
             }
-            default -> { // spinning tentacle sweep for two seconds
-                RING.put(u, 10);
+            default -> { // spinning crescent storm around him
+                RING.put(u, 12);
                 l.playSound(null, p.blockPosition(), SoundEvents.ENDER_DRAGON_GROWL, SoundSource.PLAYERS, 1F, 1.2F);
             }
         }
@@ -191,24 +185,88 @@ public final class MonsterForm {
         say(p, NAMES[id]);
     }
 
-    private static void ring(ServerPlayer p) {
-        Integer r = RING.get(p.getUUID());
-        if (r == null || p.tickCount % 4 != 0) return;
+    /** Runs the skills that last longer than one tick. */
+    private static void skillsTick(ServerPlayer p) {
+        UUID u = p.getUUID();
         ServerLevel l = p.serverLevel();
-        int n = 0;
-        for (LivingEntity t : around(p, 7)) {
-            hit(p, t, 5.0F);
-            Vec3 away = t.position().subtract(p.position());
-            t.setDeltaMovement(away.normalize().scale(0.7).add(0, 0.25, 0));
-            t.hurtMarked = true;
-            SixEyesMod.sendLash(p, t.getId(), (n++ % 4) * 2);
+
+        Thorns th = THORNS.get(u);
+        if (th != null) {
+            th.step++;
+            Vec3 pt = th.origin.add(th.dir.scale(th.step * 1.1 + 1));
+            for (int j = 0; j < 5; j++) {
+                l.sendParticles(ParticleTypes.CRIT, pt.x, pt.y + j * 0.45, pt.z, 3, 0.15, 0.1, 0.15, 0.05);
+                l.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, pt.x, pt.y + j * 0.45, pt.z, 1, 0.1, 0.1, 0.1, 0.01);
+            }
+            l.playSound(null, net.minecraft.core.BlockPos.containing(pt), SoundEvents.BONE_BLOCK_BREAK, SoundSource.PLAYERS, 1F, 0.6F);
+            for (LivingEntity e : l.getEntitiesOfClass(LivingEntity.class, new net.minecraft.world.phys.AABB(pt, pt).inflate(1.5, 3, 1.5), e -> valid(p, e)))
+                if (th.hit.add(e.getId())) {
+                    hit(p, e, 7.0F);
+                    e.setDeltaMovement(0, 0.8, 0);
+                    e.hurtMarked = true;
+                }
+            if (th.step >= 14) THORNS.remove(u);
         }
-        for (int i = 0; i < 16; i++) {
-            double a = i * Math.PI / 8 + r;
-            l.sendParticles(ParticleTypes.SWEEP_ATTACK, p.getX() + Math.cos(a) * 4, p.getY() + 1, p.getZ() + Math.sin(a) * 4, 1, 0, 0, 0, 0);
+
+        Lunge lg = LUNGE.get(u);
+        if (lg != null) {
+            p.fallDistance = 0;
+            l.sendParticles(ParticleTypes.SWEEP_ATTACK, p.getX(), p.getY() + 1, p.getZ(), 2, 0.4, 0.4, 0.4, 0);
+            l.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, p.getX(), p.getY() + 1, p.getZ(), 6, 0.4, 0.5, 0.4, 0.05);
+            for (LivingEntity e : around(p, 2.6))
+                if (lg.hit.add(e.getId())) {
+                    hit(p, e, 8.0F);
+                    Vec3 push = p.getLookAngle();
+                    e.setDeltaMovement(push.x * 1.1, 0.35, push.z * 1.1);
+                    e.hurtMarked = true;
+                    SixEyesMod.sendLash(p, e.getId(), (lg.hit.size() % 4) * 2);
+                }
+            if (--lg.left <= 0) LUNGE.remove(u);
         }
-        l.playSound(null, p.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1F, 0.6F);
-        if (r <= 1) RING.remove(p.getUUID()); else RING.put(p.getUUID(), r - 1);
+
+        Vortex vx = VORTEX.get(u);
+        if (vx != null) {
+            l.sendParticles(ParticleTypes.PORTAL, vx.center.x, vx.center.y, vx.center.z, 12, 1.2, 1.2, 1.2, 0.5);
+            l.sendParticles(ParticleTypes.SOUL, vx.center.x, vx.center.y, vx.center.z, 3, 0.8, 0.8, 0.8, 0.05);
+            int n = 0;
+            for (LivingEntity e : l.getEntitiesOfClass(LivingEntity.class, new net.minecraft.world.phys.AABB(vx.center, vx.center).inflate(12), e -> valid(p, e))) {
+                Vec3 to = vx.center.subtract(e.getBoundingBox().getCenter());
+                double len = to.length();
+                if (len > 0.5) e.setDeltaMovement(to.normalize().scale(Math.min(1.1, len * 0.25)));
+                e.fallDistance = 0;
+                e.hurtMarked = true;
+                if (vx.left % 8 == 0) { hit(p, e, 2.0F); if (n < 4) SixEyesMod.sendLash(p, e.getId(), (n++ % 4) * 2); }
+            }
+            if (--vx.left <= 0) {
+                for (LivingEntity e : l.getEntitiesOfClass(LivingEntity.class, new net.minecraft.world.phys.AABB(vx.center, vx.center).inflate(5), e -> valid(p, e))) {
+                    hit(p, e, 12.0F);
+                    e.setDeltaMovement(e.getBoundingBox().getCenter().subtract(vx.center).normalize().scale(1.2).add(0, 0.5, 0));
+                    e.hurtMarked = true;
+                }
+                l.sendParticles(ParticleTypes.EXPLOSION_EMITTER, vx.center.x, vx.center.y, vx.center.z, 1, 0, 0, 0, 0);
+                l.playSound(null, net.minecraft.core.BlockPos.containing(vx.center), SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 1.5F, 0.6F);
+                VORTEX.remove(u);
+            }
+        }
+
+        Integer r = RING.get(u);
+        if (r != null && p.tickCount % 4 == 0) {
+            int n = 0;
+            for (LivingEntity e : around(p, 8)) {
+                hit(p, e, 6.0F);
+                Vec3 away = e.position().subtract(p.position());
+                e.setDeltaMovement(away.normalize().scale(0.7).add(0, 0.25, 0));
+                e.hurtMarked = true;
+                SixEyesMod.sendLash(p, e.getId(), (n++ % 4) * 2);
+            }
+            for (int ring = 1; ring <= 2; ring++)
+                for (int i = 0; i < 20; i++) {
+                    double a = i * Math.PI / 10 + r * 0.5;
+                    l.sendParticles(ParticleTypes.SWEEP_ATTACK, p.getX() + Math.cos(a) * ring * 3, p.getY() + 0.8 + ring * 0.4, p.getZ() + Math.sin(a) * ring * 3, 1, 0, 0, 0, 0);
+                }
+            l.playSound(null, p.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1F, 0.6F);
+            if (r <= 1) RING.remove(u); else RING.put(u, r - 1);
+        }
     }
 
     private static void say(ServerPlayer p, String text) { p.displayClientMessage(Component.literal(text), true); }
@@ -253,7 +311,7 @@ public final class MonsterForm {
     public static void noSwordAttack(net.minecraftforge.event.entity.player.AttackEntityEvent e) {
         if (e.getEntity() instanceof ServerPlayer p && MONSTER.contains(p.getUUID()) && p.getMainHandItem().is(net.minecraft.tags.ItemTags.SWORDS)) {
             e.setCanceled(true);
-            say(p, "У монстр-формі не можна використовувати меч");
+            say(p, "The monster form cannot use a sword");
         }
     }
 
@@ -261,7 +319,7 @@ public final class MonsterForm {
     public static void noSwordUse(net.minecraftforge.event.entity.player.PlayerInteractEvent.RightClickItem e) {
         if (e.getEntity() instanceof ServerPlayer p && MONSTER.contains(p.getUUID()) && e.getItemStack().is(net.minecraft.tags.ItemTags.SWORDS)) {
             e.setCanceled(true);
-            say(p, "У монстр-формі не можна використовувати меч");
+            say(p, "The monster form cannot use a sword");
         }
     }
 
@@ -270,7 +328,7 @@ public final class MonsterForm {
         if (!MONSTER.contains(p.getUUID())) return;
         boolean on = TENT.add(p.getUUID());
         if (!on) { TENT.remove(p.getUUID()); HELD.remove(p.getUUID()); }
-        p.displayClientMessage(Component.literal(on ? "Тентаклі: M1 б'є, Shift+M1 хапає / кидає" : "Звичайний M1"), true);
+        p.displayClientMessage(Component.literal(on ? "Tentacles: M1 strikes, Shift+M1 grabs / throws" : "Normal M1"), true);
         SixEyesMod.sendState(p, true, true);
     }
 
@@ -290,7 +348,7 @@ public final class MonsterForm {
                 SixEyesMod.sendLash(p, heldE.getId(), 0);
             } else {
                 LivingEntity t = target(p, 10);
-                if (t != null) { HELD.put(id, t.getId()); p.displayClientMessage(Component.literal("Схопив"), true); }
+                if (t != null) { HELD.put(id, t.getId()); p.displayClientMessage(Component.literal("Grabbed"), true); }
             }
             return;
         }
@@ -324,6 +382,7 @@ public final class MonsterForm {
         for (int i = 0; i < Math.min(3, list.size()); i++) {
             LivingEntity t = list.get(i);
             t.hurt(p.damageSources().playerAttack(p), 0.5F + p.getRandom().nextFloat() * 0.5F);
+            if (FRENZY.getOrDefault(p.getUUID(), 0L) > p.level().getGameTime()) p.heal(0.5F);
             Vec3 pull = p.position().subtract(t.position());
             if (pull.length() > 2.5) {
                 t.setDeltaMovement(pull.normalize().scale(0.6).add(0, 0.2, 0));
