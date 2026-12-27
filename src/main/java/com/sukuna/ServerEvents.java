@@ -118,6 +118,12 @@ public final class ServerEvents {
         if (p.tickCount % 40 == 0 && SukunaData.energy(p) < SukunaData.MAX_ENERGY)
             SukunaData.tag(p).putInt("energy", Math.min(SukunaData.MAX_ENERGY, SukunaData.energy(p) + 5));
         if (p.tickCount % 20 == 0) refreshStats(p);
+        // debuff: Cursed Exhaustion, the technique is nearly dry (under 10 percent energy)
+        if (p.tickCount % 20 == 0 && SukunaData.energy(p) < SukunaData.MAX_ENERGY / 10) {
+            p.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 60, 0, false, false));
+            p.addEffect(new MobEffectInstance(MobEffects.DIG_SLOWDOWN, 60, 0, false, false));
+            if (p.tickCount % 200 == 0) Abilities.say(p, "Cursed exhaustion: your energy is almost gone");
+        }
 
         // quadrumanous: no helmet, no chestplate
         for (EquipmentSlot slot : new EquipmentSlot[]{EquipmentSlot.HEAD, EquipmentSlot.CHEST}) {
