@@ -30,6 +30,17 @@ public final class MoonBlessing {
         ServerLevel l = p.serverLevel();
         long t = l.getDayTime() % 24000;
         boolean night = l.dimensionType().hasSkyLight() && t >= 13000 && t <= 23000 && l.canSeeSky(p.blockPosition().above());
+        // debuffs: the monster flesh burns in daylight, and the new moon leaves him drained
+        boolean day = l.dimensionType().hasSkyLight() && l.isDay() && l.canSeeSky(p.blockPosition().above()) && !l.isRaining();
+        boolean monster = MonsterForm.MONSTER.contains(p.getUUID());
+        if (p.tickCount % 40 == 0) {
+            if (monster && day) {
+                p.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 80, 0, false, false));
+                p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 80, 0, false, false));
+            }
+            if (night && l.getMoonPhase() == 4)
+                p.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 80, 0, false, false));
+        }
         if (!night) { SHOWN.remove(p.getUUID()); return; }
         int phase = l.getMoonPhase(); // 0 = full moon, 4 = new moon
         boolean full = phase == 0, bright = phase == 0 || phase == 1 || phase == 7 || phase == 2 || phase == 6;
