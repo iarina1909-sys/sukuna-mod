@@ -132,8 +132,24 @@ public final class ServerEvents {
         // blooding: one heart every 5 minutes
         if (SukunaData.tag(p).getBoolean("female")) {
             int t = SukunaData.tag(p).getInt("blooding") + 1;
-            if (t >= 5 * 60 * 20) { t = 0; p.hurt(p.damageSources().magic(), 2.0F); }
+            if (t >= 5 * 60 * 20) { // the weakness hurts, but a bad girl's temper flares up for half a minute
+                t = 0;
+                p.hurt(p.damageSources().magic(), 2.0F);
+                p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 600, 2));
+                p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 600, 1));
+                Abilities.say(p, "§cBad girl fury");
+            }
             SukunaData.tag(p).putInt("blooding", t);
+            // Wicked Charm: luck, doubled cursed energy regeneration and a crimson-pink aura
+            if (p.tickCount % 40 == 0) {
+                p.addEffect(new MobEffectInstance(MobEffects.LUCK, 100, 0, false, false));
+                if (SukunaData.energy(p) < SukunaData.MAX_ENERGY)
+                    SukunaData.tag(p).putInt("energy", Math.min(SukunaData.MAX_ENERGY, SukunaData.energy(p) + 5));
+            }
+            if (p.tickCount % 8 == 0 && p.level() instanceof net.minecraft.server.level.ServerLevel sl) {
+                sl.sendParticles(net.minecraft.core.particles.ParticleTypes.HEART, p.getX(), p.getY() + 2.0, p.getZ(), 1, 0.4, 0.2, 0.4, 0);
+                sl.sendParticles(net.minecraft.core.particles.ParticleTypes.CRIMSON_SPORE, p.getX(), p.getY() + 1.0, p.getZ(), 3, 0.5, 0.8, 0.5, 0);
+            }
         }
     }
 
@@ -238,6 +254,13 @@ public final class ServerEvents {
                     SukunaData.tag(p).putInt("fingers", IntegerArgumentType.getInteger(c, "n"));
                     refreshStats(p);
                     sync(p);
+                    return 1;
+                })))
+                .then(Commands.literal("female").then(Commands.argument("on", com.mojang.brigadier.arguments.BoolArgumentType.bool()).executes(c -> {
+                    ServerPlayer p = c.getSource().getPlayerOrException();
+                    boolean on = com.mojang.brigadier.arguments.BoolArgumentType.getBool(c, "on");
+                    SukunaData.tag(p).putBoolean("female", on);
+                    if (on) p.sendSystemMessage(Component.literal("§dbad girl"));
                     return 1;
                 })))
                 .then(Commands.literal("trueform").executes(c -> {
