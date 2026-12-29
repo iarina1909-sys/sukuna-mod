@@ -28,7 +28,7 @@ public final class ExtraArms extends RenderLayer<AbstractClientPlayer, PlayerMod
     @Override
     public void render(PoseStack ps, MultiBufferSource buf, int light, AbstractClientPlayer p, float swing, float swingAmount,
                        float partial, float age, float yaw, float pitch) {
-        if (!ClientState.isSukuna(p.getId()) || p.isInvisible() || p.isSpectator()) return;
+        if (!heian(p) || p.isInvisible() || p.isSpectator()) return;
         getParentModel().copyPropertiesTo(extra);
         extra.setupAnim(p, swing, swingAmount, age, yaw, pitch);
         float rx = extra.rightArm.xRot, lx = extra.leftArm.xRot;
@@ -48,12 +48,44 @@ public final class ExtraArms extends RenderLayer<AbstractClientPlayer, PlayerMod
                 LivingEntityRenderer.getOverlayCoords(p, 0.0F), 1F, 1F, 1F, 1F);
     }
 
+    /** Heian (true) form only. */
+    static boolean heian(AbstractClientPlayer p) {
+        var s = ClientState.get(p.getId());
+        return s != null && s.active() && s.trueForm();
+    }
+
+    /** The second face on the right side of the head: only the head is drawn, with a texture that is transparent except that cheek. */
+    static final class CheekFace extends RenderLayer<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> {
+        private static final net.minecraft.resources.ResourceLocation TEX = new net.minecraft.resources.ResourceLocation("sukuna", "textures/entity/cheek_face.png");
+        private final PlayerModel<AbstractClientPlayer> extra;
+
+        CheekFace(RenderLayerParent<AbstractClientPlayer, PlayerModel<AbstractClientPlayer>> parent, EntityModelSet set, boolean slim) {
+            super(parent);
+            this.extra = new PlayerModel<>(set.bakeLayer(slim ? ModelLayers.PLAYER_SLIM : ModelLayers.PLAYER), slim);
+        }
+
+        @Override
+        public void render(PoseStack ps, MultiBufferSource buf, int light, AbstractClientPlayer p, float swing, float swingAmount,
+                           float partial, float age, float yaw, float pitch) {
+            if (!heian(p) || p.isInvisible() || p.isSpectator()) return;
+            getParentModel().copyPropertiesTo(extra);
+            extra.setupAnim(p, swing, swingAmount, age, yaw, pitch);
+            extra.setAllVisible(false);
+            extra.head.visible = true;
+            extra.renderToBuffer(ps, buf.getBuffer(RenderType.entityCutoutNoCull(TEX)), light,
+                    LivingEntityRenderer.getOverlayCoords(p, 0.0F), 1F, 1F, 1F, 1F);
+        }
+    }
+
     @Mod.EventBusSubscriber(modid = "sukuna", value = Dist.CLIENT, bus = Mod.EventBusSubscriber.Bus.MOD)
     public static final class Setup {
         @SubscribeEvent
         public static void layers(EntityRenderersEvent.AddLayers e) {
             for (String skin : e.getSkins())
-                if (e.getSkin(skin) instanceof PlayerRenderer r) r.addLayer(new ExtraArms(r, e.getEntityModels(), skin.equals("slim")));
+                if (e.getSkin(skin) instanceof PlayerRenderer r) {
+                    r.addLayer(new ExtraArms(r, e.getEntityModels(), skin.equals("slim")));
+                    r.addLayer(new CheekFace(r, e.getEntityModels(), skin.equals("slim")));
+                }
         }
     }
 }
