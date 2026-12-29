@@ -15,7 +15,7 @@ import net.minecraftforge.fml.common.Mod;
 /** Client side: soul bar, telekinesis keys, the Soul Prison key and mini-game bar. */
 public final class ReaperClient {
     static boolean active, tele, down;
-    static int souls, cooldown, puppets, killer;
+    static int souls, cooldown, puppets, killer, voided, prison;
     // mini-game
     static boolean miniOn;
     static int miniElapsed, miniPeriod = 24, miniCenter, miniHalf, miniProgress, miniStrikes;
@@ -27,6 +27,8 @@ public final class ReaperClient {
         tele = s.tele();
         cooldown = s.cooldown();
         puppets = s.puppets();
+        voided = s.voided();
+        prison = s.prison();
         killer = s.killer();
         if (!active || !tele) down = false;
         if (!active) miniOn = false;
@@ -64,7 +66,7 @@ public final class ReaperClient {
 
     private static void primaryPressed(Minecraft mc) {
         if (Screen.hasShiftDown()) {
-            if (puppets > 0) mc.setScreen(new PuppetMenu());
+            if (puppets > 0 || voided > 0) mc.setScreen(new PuppetMenu());
             else mc.player.displayClientMessage(Component.literal("You have no puppets"), true);
         } else ReaperMod.CHANNEL.sendToServer(new ReaperMod.Prison());
     }
@@ -114,6 +116,7 @@ public final class ReaperClient {
             }
             if (cooldown > 0) cooldown--;
             if (killer > 0) killer--;
+            if (prison > 0) prison--;
         }
     }
 
@@ -136,8 +139,8 @@ public final class ReaperClient {
         String mode = tele ? "Telekinesis: ON (hold M1)" : "M1: normal";
         if (cooldown > 0) mode += "  [" + (cooldown / 20 + 1) + " s]";
         g.drawString(mc.font, mode, 8, height - 44, tele ? 0x7FFFE8 : 0x999999);
-        g.drawString(mc.font, "[" + keyName(primary()) + "] Soul Prison, Shift+[" + keyName(primary()) + "] puppets (" + puppets + "), Shift+["
-                + keyName(mc.options.keyLoadHotbarActivator) + "] telekinesis", 8, height - 55, 0x999999);
+        g.drawString(mc.font, "[" + keyName(primary()) + "] Soul Prison (40 souls)" + (prison > 0 ? " [" + (prison / 20 + 1) + " s]" : "") + ", Shift+[" + keyName(primary())
+                + "] puppets (" + puppets + ", void " + voided + "), Shift+[" + keyName(mc.options.keyLoadHotbarActivator) + "] telekinesis", 8, height - 55, 0x999999);
         g.drawString(mc.font, "[" + keyName(secondary()) + "] Soul Killer (50 souls)" + (killer > 0 ? "  [" + (killer / 20 + 1) + " s]" : ""), 8, height - 66, killer > 0 ? 0xFF8080 : 0x999999);
 
         if (miniOn && mc.level != null) {

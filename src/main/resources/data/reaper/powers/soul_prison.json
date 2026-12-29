@@ -1,5 +1,5 @@
 {
  "type": "origins:simple",
  "name": "Soul Prison",
- "description": "Primary key: capture the mob you look at (10 souls, at most 50 hearts) with a timing mini-game. Puppets fight for you. Shift + Primary: commands 1 attack all, 2 defend, 3 follow, 4 attack the target, 5 destroy a soul (+2 souls)."
+ "description": "Primary key: capture the mob you look at (40 souls, 25 s cooldown, at most 50 hearts) with a timing mini-game. Puppets fight for you and stay with you after you die or leave the game. Shift + Primary: commands 1 attack all, 2 defend, 3 follow, 4 attack the target, 5 destroy a soul (+2 souls), 6 send a puppet to the void (20 souls), 7 recall puppets from the void."
 }

@@ -93,7 +93,7 @@ public final class ReaperEvents {
     static void sync(ServerPlayer p) {
         long left = Math.max(0, CD.getOrDefault(p.getUUID(), 0L) - p.level().getGameTime());
         ReaperMod.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p),
-                new ReaperMod.State(ACTIVE.contains(p.getUUID()), souls(p), TELE.contains(p.getUUID()), (int) left, SoulPrison.count(p), SoulKiller.cooldownLeft(p)));
+                new ReaperMod.State(ACTIVE.contains(p.getUUID()), souls(p), TELE.contains(p.getUUID()), (int) left, SoulPrison.count(p), SoulKiller.cooldownLeft(p), SoulPrison.voided(p), SoulPrison.cooldownLeft(p)));
     }
 
     // ------------------------------------------------------------------ per player tick
@@ -304,6 +304,8 @@ public final class ReaperEvents {
     @SubscribeEvent
     public static void clone(PlayerEvent.Clone e) {
         e.getEntity().getPersistentData().putInt(SOULS, e.getOriginal().getPersistentData().getInt(SOULS));
+        if (e.getOriginal().getPersistentData().contains("reaper_void", 9))
+            e.getEntity().getPersistentData().put("reaper_void", e.getOriginal().getPersistentData().getList("reaper_void", 10).copy());
     }
 
     @SubscribeEvent

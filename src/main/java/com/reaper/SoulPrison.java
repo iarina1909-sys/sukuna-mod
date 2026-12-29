@@ -1,6 +1,10 @@
 package com.reaper;
 
 import net.minecraft.core.particles.ParticleTypes;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
+import net.minecraft.world.entity.EntityType;
+import net.minecraftforge.event.entity.EntityJoinLevelEvent;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
@@ -38,7 +42,7 @@ import java.util.concurrent.ConcurrentHashMap;
 @Mod.EventBusSubscriber(modid = "reaper")
 public final class SoulPrison {
     static final String TAG = "reaper_owner";
-    static final int COST = 10, PERIOD = 24, NEED = 3, MAX_MISSES = 3;
+    static final int COST = 40, COOLDOWN_TICKS = 500, VOID_COST = 20, PERIOD = 24, NEED = 3, MAX_MISSES = 3;
     static final Map<UUID, Set<UUID>> PUPPETS = new ConcurrentHashMap<>();
     private static final Map<UUID, Capture> CAPTURE = new ConcurrentHashMap<>();
     private static final Map<UUID, Integer> MODE = new ConcurrentHashMap<>(); // 1 attack all, 2 defend, 3 follow, 4 target
@@ -130,6 +134,7 @@ public final class SoulPrison {
         if (target == null) { ReaperEvents.say(p, "Soul Prison: look at a mob"); return; }
         if (target.getMaxHealth() > 100.0F) { ReaperEvents.say(p, "This soul is too strong (over 50 hearts)"); return; }
         if (!ReaperEvents.spend(p, COST)) return;
+        COOLDOWN.put(u, now + COOLDOWN_TICKS); // 25 s from the start of the attempt
         double half = Math.max(0.08, 0.25 - target.getMaxHealth() / 100.0 * 0.12); // stronger mobs: smaller zone
         Capture cap = new Capture(target.getId(), now, target.isNoAi(), half);
         cap.center = 0.25 + p.getRandom().nextDouble() * 0.5;
@@ -179,7 +184,6 @@ public final class SoulPrison {
             p.serverLevel().sendParticles(ParticleTypes.SOUL_FIRE_FLAME, m.getX(), m.getY() + 1, m.getZ(), 30, 0.4, 0.6, 0.4, 0.05);
             ReaperEvents.say(p, "Soul captured: " + m.getName().getString());
         }
-        COOLDOWN.put(u, now + 60);
         mini(p, false, c, now);
         ReaperEvents.sync(p);
     }
@@ -195,7 +199,6 @@ public final class SoulPrison {
             p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 200, 0));
             ReaperEvents.say(p, "The soul resisted: Weakness and Slowness");
         } else ReaperEvents.say(p, "Capture broken");
-        COOLDOWN.put(u, now + (lost ? 100 : 60));
         mini(p, false, c, now);
         ReaperEvents.sync(p);
     }
@@ -271,7 +274,8 @@ public final class SoulPrison {
     static void command(ServerPlayer p, int n) {
         UUID u = p.getUUID();
         if (!ReaperEvents.ACTIVE.contains(u) || !p.isAlive()) return;
-        if (count(p) == 0) { ReaperEvents.say(p, "You have no puppets"); return; }
+        if (count(p) == 0 && voided(p) == 0) { ReaperEvents.say(p, "You have no puppets"); return; }
+        if (n != 7 && count(p) == 0) { ReaperEvents.say(p, "You have no puppets in the world"); return; }
         switch (n) {
             case 1 -> { MODE.put(u, 1); ReaperEvents.say(p, "Puppets: attack everything"); }
             case 2 -> { MODE.put(u, 2); ReaperEvents.say(p, "Puppets: defend the master"); }
@@ -293,12 +297,14 @@ public final class SoulPrison {
                 ReaperEvents.setSouls(p, ReaperEvents.souls(p) + 2);
                 ReaperEvents.say(p, "Soul destroyed: +2 souls");
             }
+            case 6 -> sendToVoid(p);
+            case 7 -> recallAll(p);
             default -> { }
         }
         ReaperEvents.sync(p);
     }
 
-    /** Frees the puppets and stops a running capture (death, logout, origin lost). */
+    /** Stops a running capture (death, logout, origin lost). The puppets stay: they are saved with the mobs themselves. */
     static void cleanup(ServerPlayer p) {
         UUID u = p.getUUID();
         Capture c = CAPTURE.remove(u);
@@ -307,16 +313,63 @@ public final class SoulPrison {
             if (p.serverLevel().getEntity(c.mobId) instanceof Mob m) m.setNoAi(c.oldNoAi);
             mini(p, false, c, 0);
         }
-        Set<UUID> set = PUPPETS.remove(u);
-        if (set != null) {
-            for (UUID id : set)
-                if (p.serverLevel().getEntity(id) instanceof Mob m) {
-                    m.getPersistentData().remove(TAG);
-                    setTarget(m, null);
-                }
+    }
+
+    static int cooldownLeft(ServerPlayer p) {
+        return (int) Math.max(0, COOLDOWN.getOrDefault(p.getUUID(), 0L) - p.level().getGameTime());
+    }
+
+    // ------------------------------------------------------------------ the void: stored puppets
+    static int voided(ServerPlayer p) { return p.getPersistentData().getList("reaper_void", 10).size(); }
+
+    private static void sendToVoid(ServerPlayer p) {
+        LivingEntity t = lookTarget(p, 24, true);
+        if (!(t instanceof Mob m)) { ReaperEvents.say(p, "Look at one of your puppets"); return; }
+        CompoundTag tag = new CompoundTag();
+        if (!m.save(tag)) { ReaperEvents.say(p, "This puppet cannot be stored"); return; }
+        if (!ReaperEvents.spend(p, VOID_COST)) return;
+        tag.remove("UUID"); // a fresh identity when it comes back
+        ListTag list = p.getPersistentData().getList("reaper_void", 10);
+        list.add(tag);
+        p.getPersistentData().put("reaper_void", list);
+        PUPPETS.get(p.getUUID()).remove(m.getUUID());
+        p.serverLevel().sendParticles(ParticleTypes.SOUL, m.getX(), m.getY() + 1, m.getZ(), 30, 0.4, 0.7, 0.4, 0.08);
+        p.level().playSound(null, m.blockPosition(), SoundEvents.SOUL_ESCAPE, SoundSource.PLAYERS, 1.5F, 0.6F);
+        m.discard();
+        ReaperEvents.say(p, "Puppet sent to the void (" + voided(p) + " stored)");
+    }
+
+    private static void recallAll(ServerPlayer p) {
+        ListTag list = p.getPersistentData().getList("reaper_void", 10);
+        if (list.isEmpty()) { ReaperEvents.say(p, "The void is empty"); return; }
+        ServerLevel l = p.serverLevel();
+        int n = 0;
+        for (int i = 0; i < list.size(); i++) {
+            CompoundTag tag = list.getCompound(i).copy();
+            var opt = EntityType.create(tag, l);
+            if (opt.isEmpty()) continue;
+            Entity e = opt.get();
+            double a = p.getRandom().nextDouble() * Math.PI * 2;
+            e.moveTo(p.getX() + Math.cos(a) * 2.5, p.getY(), p.getZ() + Math.sin(a) * 2.5, p.getRandom().nextFloat() * 360F, 0);
+            if (l.addFreshEntity(e)) {
+                n++;
+                l.sendParticles(ParticleTypes.SOUL, e.getX(), e.getY() + 1, e.getZ(), 20, 0.3, 0.6, 0.3, 0.05);
+            }
         }
-        MODE.remove(u);
-        FOCUS.remove(u);
+        p.getPersistentData().put("reaper_void", new ListTag());
+        p.level().playSound(null, p.blockPosition(), SoundEvents.SOUL_ESCAPE, SoundSource.PLAYERS, 1.5F, 1.4F);
+        ReaperEvents.say(p, "Recalled " + n + " puppets from the void");
+    }
+
+    /** Puppets keep their master across death, logout and restarts: the owner is saved in the mob. */
+    @SubscribeEvent
+    public static void join(EntityJoinLevelEvent e) {
+        if (e.getLevel().isClientSide || !(e.getEntity() instanceof Mob m) || !m.getPersistentData().contains(TAG)) return;
+        try {
+            PUPPETS.computeIfAbsent(UUID.fromString(m.getPersistentData().getString(TAG)), k -> ConcurrentHashMap.newKeySet()).add(m.getUUID());
+        } catch (IllegalArgumentException ex) {
+            // not one of ours
+        }
     }
 
     // ------------------------------------------------------------------ events

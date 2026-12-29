@@ -13,7 +13,7 @@ import java.util.function.Supplier;
 
 @Mod("reaper")
 public class ReaperMod {
-    public record State(boolean active, int souls, boolean tele, int cooldown, int puppets, int killer) { }
+    public record State(boolean active, int souls, boolean tele, int cooldown, int puppets, int killer, int voided, int prison) { }
     public record Killer() { }
     public record Pierce(double x, double y, double z, double dx, double dy, double dz) { }
     public record Mini(boolean active, int elapsed, int period, int center, int half, int progress, int strikes) { }
@@ -27,8 +27,8 @@ public class ReaperMod {
 
     public ReaperMod() {
         CHANNEL.messageBuilder(State.class, 0, NetworkDirection.PLAY_TO_CLIENT)
-                .encoder((m, b) -> { b.writeBoolean(m.active()); b.writeVarInt(m.souls()); b.writeBoolean(m.tele()); b.writeVarInt(m.cooldown()); b.writeVarInt(m.puppets()); b.writeVarInt(m.killer()); })
-                .decoder(b -> new State(b.readBoolean(), b.readVarInt(), b.readBoolean(), b.readVarInt(), b.readVarInt(), b.readVarInt()))
+                .encoder((m, b) -> { b.writeBoolean(m.active()); b.writeVarInt(m.souls()); b.writeBoolean(m.tele()); b.writeVarInt(m.cooldown()); b.writeVarInt(m.puppets()); b.writeVarInt(m.killer()); b.writeVarInt(m.voided()); b.writeVarInt(m.prison()); })
+                .decoder(b -> new State(b.readBoolean(), b.readVarInt(), b.readBoolean(), b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readVarInt()))
                 .consumerMainThread((State m, Supplier<NetworkEvent.Context> c) ->
                         DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ReaperClient.accept(m)))
                 .add();

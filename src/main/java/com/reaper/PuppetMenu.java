@@ -7,7 +7,8 @@ import net.minecraft.network.chat.Component;
 /** Shift + Primary: press 1-5 to command the puppets. The game keeps running and the camera stays where it is. */
 public final class PuppetMenu extends Screen {
     private static final String[] LINES = {
-            "1  Attack everything", "2  Defend the master", "3  Follow", "4  Attack the target in the crosshair", "5  Destroy the soul of the puppet in the crosshair (+2 souls)"};
+            "1  Attack everything", "2  Defend the master", "3  Follow", "4  Attack the target in the crosshair", "5  Destroy the soul of the puppet in the crosshair (+2 souls)",
+            "6  Send the puppet in the crosshair to the void (20 souls)", "7  Recall all puppets from the void"};
 
     PuppetMenu() { super(Component.literal("Puppets")); }
 
@@ -15,7 +16,7 @@ public final class PuppetMenu extends Screen {
 
     @Override
     public boolean keyPressed(int key, int scan, int mods) {
-        int n = key >= 49 && key <= 53 ? key - 48 : key >= 321 && key <= 325 ? key - 320 : 0;
+        int n = key >= 49 && key <= 55 ? key - 48 : key >= 321 && key <= 327 ? key - 320 : 0;
         if (n > 0) {
             ReaperMod.CHANNEL.sendToServer(new ReaperMod.Cmd(n));
             onClose();
