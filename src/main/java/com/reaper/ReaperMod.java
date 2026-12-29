@@ -13,7 +13,10 @@ import java.util.function.Supplier;
 
 @Mod("reaper")
 public class ReaperMod {
-    public record State(boolean active, int souls, boolean tele, int cooldown) { }
+    public record State(boolean active, int souls, boolean tele, int cooldown, int puppets) { }
+    public record Mini(boolean active, int elapsed, int period, int center, int half, int progress, int strikes) { }
+    public record Prison() { }
+    public record Cmd(int n) { }
     public record Toggle() { }
     public record Hold(boolean down) { }
 
@@ -22,11 +25,32 @@ public class ReaperMod {
 
     public ReaperMod() {
         CHANNEL.messageBuilder(State.class, 0, NetworkDirection.PLAY_TO_CLIENT)
-                .encoder((m, b) -> { b.writeBoolean(m.active()); b.writeVarInt(m.souls()); b.writeBoolean(m.tele()); b.writeVarInt(m.cooldown()); })
-                .decoder(b -> new State(b.readBoolean(), b.readVarInt(), b.readBoolean(), b.readVarInt()))
+                .encoder((m, b) -> { b.writeBoolean(m.active()); b.writeVarInt(m.souls()); b.writeBoolean(m.tele()); b.writeVarInt(m.cooldown()); b.writeVarInt(m.puppets()); })
+                .decoder(b -> new State(b.readBoolean(), b.readVarInt(), b.readBoolean(), b.readVarInt(), b.readVarInt()))
                 .consumerMainThread((State m, Supplier<NetworkEvent.Context> c) ->
                         DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ReaperClient.accept(m)))
                 .add();
+        CHANNEL.messageBuilder(Mini.class, 3, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((m, b) -> { b.writeBoolean(m.active()); b.writeVarInt(m.elapsed()); b.writeVarInt(m.period()); b.writeVarInt(m.center());
+                    b.writeVarInt(m.half()); b.writeVarInt(m.progress()); b.writeVarInt(m.strikes()); })
+                .decoder(b -> new Mini(b.readBoolean(), b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readVarInt()))
+                .consumerMainThread((Mini m, Supplier<NetworkEvent.Context> c) ->
+                        DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ReaperClient.accept(m)))
+                .add();
+        CHANNEL.messageBuilder(Prison.class, 4, NetworkDirection.PLAY_TO_SERVER)
+                .encoder((m, b) -> { })
+                .decoder(b -> new Prison())
+                .consumerMainThread((Prison m, Supplier<NetworkEvent.Context> c) -> {
+                    var p = c.get().getSender();
+                    if (p != null) SoulPrison.primary(p);
+                }).add();
+        CHANNEL.messageBuilder(Cmd.class, 5, NetworkDirection.PLAY_TO_SERVER)
+                .encoder((m, b) -> b.writeVarInt(m.n()))
+                .decoder(b -> new Cmd(b.readVarInt()))
+                .consumerMainThread((Cmd m, Supplier<NetworkEvent.Context> c) -> {
+                    var p = c.get().getSender();
+                    if (p != null) SoulPrison.command(p, m.n());
+                }).add();
         CHANNEL.messageBuilder(Toggle.class, 1, NetworkDirection.PLAY_TO_SERVER)
                 .encoder((m, b) -> { })
                 .decoder(b -> new Toggle())

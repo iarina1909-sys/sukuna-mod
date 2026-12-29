@@ -1,8 +1,10 @@
 package com.reaper;
 
+import net.minecraft.client.KeyMapping;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.event.InputEvent;
 import net.minecraftforge.client.event.RegisterGuiOverlaysEvent;
@@ -10,17 +12,51 @@ import net.minecraftforge.event.TickEvent;
 import net.minecraftforge.eventbus.api.SubscribeEvent;
 import net.minecraftforge.fml.common.Mod;
 
-/** Client side: soul bar, the Shift + Load toolbar switch and the hold / release of the left click. */
+/** Client side: soul bar, telekinesis keys, the Soul Prison key and mini-game bar. */
 public final class ReaperClient {
     static boolean active, tele, down;
-    static int souls, cooldown;
+    static int souls, cooldown, puppets;
+    // mini-game
+    static boolean miniOn;
+    static int miniElapsed, miniPeriod = 24, miniCenter, miniHalf, miniProgress, miniStrikes;
+    static long miniRecv;
 
     static void accept(ReaperMod.State s) {
         active = s.active();
         souls = s.souls();
         tele = s.tele();
         cooldown = s.cooldown();
+        puppets = s.puppets();
         if (!active || !tele) down = false;
+        if (!active) miniOn = false;
+    }
+
+    static void accept(ReaperMod.Mini m) {
+        var mc = Minecraft.getInstance();
+        miniOn = m.active();
+        miniElapsed = m.elapsed();
+        miniPeriod = Math.max(1, m.period());
+        miniCenter = m.center();
+        miniHalf = m.half();
+        miniProgress = m.progress();
+        miniStrikes = m.strikes();
+        miniRecv = mc.level == null ? 0 : mc.level.getGameTime();
+    }
+
+    /** Origins' own Primary skill key, found by name. */
+    static KeyMapping primary() {
+        for (KeyMapping k : Minecraft.getInstance().options.keyMappings) {
+            String n = k.getName();
+            if (n.contains("origins") && n.endsWith("primary_active")) return k;
+        }
+        return null;
+    }
+
+    private static void primaryPressed(Minecraft mc) {
+        if (Screen.hasShiftDown()) {
+            if (puppets > 0) mc.setScreen(new PuppetMenu());
+            else mc.player.displayClientMessage(Component.literal("You have no puppets"), true);
+        } else ReaperMod.CHANNEL.sendToServer(new ReaperMod.Prison());
     }
 
     @Mod.EventBusSubscriber(modid = "reaper", value = Dist.CLIENT)
@@ -29,8 +65,20 @@ public final class ReaperClient {
         public static void key(InputEvent.Key e) {
             Minecraft mc = Minecraft.getInstance();
             if (!active || e.getAction() != 1 || mc.screen != null || mc.player == null) return;
-            if (Screen.hasShiftDown() && mc.options.keyLoadHotbarActivator.matches(e.getKey(), e.getScanCode()))
+            if (Screen.hasShiftDown() && mc.options.keyLoadHotbarActivator.matches(e.getKey(), e.getScanCode())) {
                 ReaperMod.CHANNEL.sendToServer(new ReaperMod.Toggle());
+                return;
+            }
+            KeyMapping pr = primary();
+            if (pr != null && pr.matches(e.getKey(), e.getScanCode())) primaryPressed(mc);
+        }
+
+        @SubscribeEvent
+        public static void mouse(InputEvent.MouseButton.Post e) {
+            Minecraft mc = Minecraft.getInstance();
+            if (!active || e.getAction() != 1 || mc.screen != null || mc.player == null) return;
+            KeyMapping pr = primary();
+            if (pr != null && pr.matchesMouse(e.getButton())) primaryPressed(mc);
         }
 
         @SubscribeEvent
@@ -62,6 +110,8 @@ public final class ReaperClient {
         }
     }
 
+    static String keyName(KeyMapping k) { return k == null ? "?" : k.getTranslatedKeyMessage().getString(); }
+
     static void hud(GuiGraphics g, int width, int height) {
         Minecraft mc = Minecraft.getInstance();
         if (!active || mc.player == null || mc.options.hideGui) return;
@@ -71,6 +121,20 @@ public final class ReaperClient {
         String mode = tele ? "Telekinesis: ON (hold M1)" : "M1: normal";
         if (cooldown > 0) mode += "  [" + (cooldown / 20 + 1) + " s]";
         g.drawString(mc.font, mode, 8, height - 44, tele ? 0x7FFFE8 : 0x999999);
-        g.drawString(mc.font, "Shift+[" + mc.options.keyLoadHotbarActivator.getTranslatedKeyMessage().getString() + "] telekinesis", 8, height - 55, 0x999999);
+        g.drawString(mc.font, "[" + keyName(primary()) + "] Soul Prison, Shift+[" + keyName(primary()) + "] puppets (" + puppets + "), Shift+["
+                + keyName(mc.options.keyLoadHotbarActivator) + "] telekinesis", 8, height - 55, 0x999999);
+
+        if (miniOn && mc.level != null) {
+            double t = miniElapsed + (mc.level.getGameTime() - miniRecv) + mc.getFrameTime();
+            double ph = (t % miniPeriod) / miniPeriod, x = ph < 0.5 ? ph * 2 : 2 - ph * 2;
+            int bw = 200, bx = width / 2 - bw / 2, by = height / 2 + 40;
+            double c = miniCenter / 1000.0, h = miniHalf / 1000.0;
+            g.fill(bx - 2, by - 2, bx + bw + 2, by + 14, 0xFF000000);
+            g.fill(bx, by, bx + bw, by + 12, 0xFF303040);
+            g.fill(bx + (int) ((c - h) * bw), by, bx + (int) ((c + h) * bw), by + 12, 0xFF2ECC71);
+            g.fill(bx + (int) (x * bw) - 1, by - 3, bx + (int) (x * bw) + 2, by + 15, 0xFFFFFFFF);
+            g.drawCenteredString(mc.font, "Soul Prison: press [" + keyName(primary()) + "] in the green zone", width / 2, by - 24, 0xFFFFFF);
+            g.drawCenteredString(mc.font, "Captured " + miniProgress + "/3     Misses " + miniStrikes + "/3", width / 2, by - 13, 0x7FFFE8);
+        }
     }
 }

@@ -93,7 +93,7 @@ public final class ReaperEvents {
     static void sync(ServerPlayer p) {
         long left = Math.max(0, CD.getOrDefault(p.getUUID(), 0L) - p.level().getGameTime());
         ReaperMod.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p),
-                new ReaperMod.State(ACTIVE.contains(p.getUUID()), souls(p), TELE.contains(p.getUUID()), (int) left));
+                new ReaperMod.State(ACTIVE.contains(p.getUUID()), souls(p), TELE.contains(p.getUUID()), (int) left, SoulPrison.count(p)));
     }
 
     // ------------------------------------------------------------------ per player tick
@@ -108,7 +108,7 @@ public final class ReaperEvents {
         }
         if (!ACTIVE.contains(u)) {
             if (TELE.remove(u)) release(p);
-            if (KNOWN.remove(u)) sync(p); // tells the client to hide the bar
+            if (KNOWN.remove(u)) { SoulPrison.cleanup(p); sync(p); } // tells the client to hide the bar
             return;
         }
         KNOWN.add(u);
@@ -135,6 +135,7 @@ public final class ReaperEvents {
                 if (m.getTarget() == null) m.setTarget(p);
         }
         telekinesis(p, l);
+        SoulPrison.tick(p, l);
         if (p.tickCount % 10 == 0) sync(p);
     }
 
@@ -167,7 +168,7 @@ public final class ReaperEvents {
         LivingEntity best = null;
         double bd = Double.MAX_VALUE;
         for (LivingEntity t : p.level().getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(16),
-                x -> x != p && x.isAlive() && !(x instanceof Player) && !(x instanceof EnderDragon) && !(x instanceof WitherBoss))) {
+                x -> x != p && x.isAlive() && !x.isSpectator() && !(x instanceof EnderDragon) && !(x instanceof WitherBoss))) {
             var hit = t.getBoundingBox().inflate(0.3).clip(eye, end);
             if (hit.isPresent() && eye.distanceToSqr(hit.get()) < bd) { bd = eye.distanceToSqr(hit.get()); best = t; }
         }
@@ -250,6 +251,7 @@ public final class ReaperEvents {
         if (v instanceof ServerPlayer dead && ACTIVE.contains(dead.getUUID())) {
             TELE.remove(dead.getUUID());
             HELD.remove(dead.getUUID());
+            SoulPrison.cleanup(dead);
         }
         ServerPlayer killer = e.getSource().getEntity() instanceof ServerPlayer sp && ACTIVE.contains(sp.getUUID()) ? sp : null;
         Thrown th = THROWN.get(v.getId());
@@ -307,6 +309,7 @@ public final class ReaperEvents {
     @SubscribeEvent
     public static void logout(PlayerEvent.PlayerLoggedOutEvent e) {
         UUID u = e.getEntity().getUUID();
+        if (e.getEntity() instanceof ServerPlayer lp) SoulPrison.cleanup(lp);
         ACTIVE.remove(u);
         FORCED.remove(u);
         TELE.remove(u);
