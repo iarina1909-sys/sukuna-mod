@@ -13,7 +13,9 @@ import java.util.function.Supplier;
 
 @Mod("reaper")
 public class ReaperMod {
-    public record State(boolean active, int souls, boolean tele, int cooldown, int puppets) { }
+    public record State(boolean active, int souls, boolean tele, int cooldown, int puppets, int killer) { }
+    public record Killer() { }
+    public record Pierce(double x, double y, double z, double dx, double dy, double dz) { }
     public record Mini(boolean active, int elapsed, int period, int center, int half, int progress, int strikes) { }
     public record Prison() { }
     public record Cmd(int n) { }
@@ -25,8 +27,8 @@ public class ReaperMod {
 
     public ReaperMod() {
         CHANNEL.messageBuilder(State.class, 0, NetworkDirection.PLAY_TO_CLIENT)
-                .encoder((m, b) -> { b.writeBoolean(m.active()); b.writeVarInt(m.souls()); b.writeBoolean(m.tele()); b.writeVarInt(m.cooldown()); b.writeVarInt(m.puppets()); })
-                .decoder(b -> new State(b.readBoolean(), b.readVarInt(), b.readBoolean(), b.readVarInt(), b.readVarInt()))
+                .encoder((m, b) -> { b.writeBoolean(m.active()); b.writeVarInt(m.souls()); b.writeBoolean(m.tele()); b.writeVarInt(m.cooldown()); b.writeVarInt(m.puppets()); b.writeVarInt(m.killer()); })
+                .decoder(b -> new State(b.readBoolean(), b.readVarInt(), b.readBoolean(), b.readVarInt(), b.readVarInt(), b.readVarInt()))
                 .consumerMainThread((State m, Supplier<NetworkEvent.Context> c) ->
                         DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> ReaperClient.accept(m)))
                 .add();
@@ -51,6 +53,20 @@ public class ReaperMod {
                     var p = c.get().getSender();
                     if (p != null) SoulPrison.command(p, m.n());
                 }).add();
+        CHANNEL.messageBuilder(Killer.class, 6, NetworkDirection.PLAY_TO_SERVER)
+                .encoder((m, b) -> { })
+                .decoder(b -> new Killer())
+                .consumerMainThread((Killer m, Supplier<NetworkEvent.Context> c) -> {
+                    var p = c.get().getSender();
+                    if (p != null) SoulKiller.use(p);
+                }).add();
+        CHANNEL.messageBuilder(Pierce.class, 7, NetworkDirection.PLAY_TO_CLIENT)
+                .encoder((m, b) -> { b.writeDouble(m.x()); b.writeDouble(m.y()); b.writeDouble(m.z()); b.writeDouble(m.dx()); b.writeDouble(m.dy()); b.writeDouble(m.dz()); })
+                .decoder(b -> new Pierce(b.readDouble(), b.readDouble(), b.readDouble(), b.readDouble(), b.readDouble(), b.readDouble()))
+                .consumerMainThread((Pierce m, Supplier<NetworkEvent.Context> c) ->
+                        DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> TentacleRender.add(m)))
+                .add();
+        ReaperItems.register(net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext.get().getModEventBus());
         CHANNEL.messageBuilder(Toggle.class, 1, NetworkDirection.PLAY_TO_SERVER)
                 .encoder((m, b) -> { })
                 .decoder(b -> new Toggle())

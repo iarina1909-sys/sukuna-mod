@@ -93,7 +93,7 @@ public final class ReaperEvents {
     static void sync(ServerPlayer p) {
         long left = Math.max(0, CD.getOrDefault(p.getUUID(), 0L) - p.level().getGameTime());
         ReaperMod.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p),
-                new ReaperMod.State(ACTIVE.contains(p.getUUID()), souls(p), TELE.contains(p.getUUID()), (int) left, SoulPrison.count(p)));
+                new ReaperMod.State(ACTIVE.contains(p.getUUID()), souls(p), TELE.contains(p.getUUID()), (int) left, SoulPrison.count(p), SoulKiller.cooldownLeft(p)));
     }
 
     // ------------------------------------------------------------------ per player tick

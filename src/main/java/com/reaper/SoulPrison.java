@@ -82,13 +82,13 @@ public final class SoulPrison {
         }
     }
 
-    private static boolean valid(ServerPlayer p, LivingEntity t) {
+    static boolean valid(ServerPlayer p, LivingEntity t) {
         return t != p && t.isAlive() && !(t instanceof ArmorStand) && ownerOf(t) == null
                 && !(t instanceof TamableAnimal ta && ta.isOwnedBy(p))
                 && !(t instanceof Player o && (o.isCreative() || o.isSpectator()));
     }
 
-    private static LivingEntity lookTarget(ServerPlayer p, double range, boolean puppetsOnly) {
+    static LivingEntity lookTarget(ServerPlayer p, double range, boolean puppetsOnly) {
         Vec3 eye = p.getEyePosition(), end = eye.add(p.getLookAngle().scale(range));
         LivingEntity best = null;
         double bd = Double.MAX_VALUE;

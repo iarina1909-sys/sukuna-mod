@@ -1,0 +1,22 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "pattern": [
+  "DDL",
+  " S ",
+  " S "
+ ],
+ "key": {
+  "D": {
+   "item": "minecraft:diamond"
+  },
+  "L": {
+   "item": "minecraft:soul_lantern"
+  },
+  "S": {
+   "item": "minecraft:stick"
+  }
+ },
+ "result": {
+  "item": "reaper:scythe"
+ }
+}

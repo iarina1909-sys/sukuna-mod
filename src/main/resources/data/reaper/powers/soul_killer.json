@@ -1,0 +1,5 @@
+{
+ "type": "origins:simple",
+ "name": "Soul Killer",
+ "description": "Secondary key: a scythe strike (5 hearts, slows the target), then a tentacle bursts from behind the target and pierces it (2 hearts, blinds players for 3 s). 19 s cooldown, costs 50 souls."
+}

@@ -15,7 +15,7 @@ import net.minecraftforge.fml.common.Mod;
 /** Client side: soul bar, telekinesis keys, the Soul Prison key and mini-game bar. */
 public final class ReaperClient {
     static boolean active, tele, down;
-    static int souls, cooldown, puppets;
+    static int souls, cooldown, puppets, killer;
     // mini-game
     static boolean miniOn;
     static int miniElapsed, miniPeriod = 24, miniCenter, miniHalf, miniProgress, miniStrikes;
@@ -27,6 +27,7 @@ public final class ReaperClient {
         tele = s.tele();
         cooldown = s.cooldown();
         puppets = s.puppets();
+        killer = s.killer();
         if (!active || !tele) down = false;
         if (!active) miniOn = false;
     }
@@ -52,6 +53,15 @@ public final class ReaperClient {
         return null;
     }
 
+    /** Origins' own Secondary skill key, found by name. */
+    static KeyMapping secondary() {
+        for (KeyMapping k : Minecraft.getInstance().options.keyMappings) {
+            String n = k.getName();
+            if (n.contains("origins") && n.endsWith("secondary_active")) return k;
+        }
+        return null;
+    }
+
     private static void primaryPressed(Minecraft mc) {
         if (Screen.hasShiftDown()) {
             if (puppets > 0) mc.setScreen(new PuppetMenu());
@@ -71,6 +81,8 @@ public final class ReaperClient {
             }
             KeyMapping pr = primary();
             if (pr != null && pr.matches(e.getKey(), e.getScanCode())) primaryPressed(mc);
+            KeyMapping se = secondary();
+            if (se != null && se.matches(e.getKey(), e.getScanCode())) ReaperMod.CHANNEL.sendToServer(new ReaperMod.Killer());
         }
 
         @SubscribeEvent
@@ -79,6 +91,8 @@ public final class ReaperClient {
             if (!active || e.getAction() != 1 || mc.screen != null || mc.player == null) return;
             KeyMapping pr = primary();
             if (pr != null && pr.matchesMouse(e.getButton())) primaryPressed(mc);
+            KeyMapping se = secondary();
+            if (se != null && se.matchesMouse(e.getButton())) ReaperMod.CHANNEL.sendToServer(new ReaperMod.Killer());
         }
 
         @SubscribeEvent
@@ -99,6 +113,7 @@ public final class ReaperClient {
                 ReaperMod.CHANNEL.sendToServer(new ReaperMod.Hold(want));
             }
             if (cooldown > 0) cooldown--;
+            if (killer > 0) killer--;
         }
     }
 
@@ -123,6 +138,7 @@ public final class ReaperClient {
         g.drawString(mc.font, mode, 8, height - 44, tele ? 0x7FFFE8 : 0x999999);
         g.drawString(mc.font, "[" + keyName(primary()) + "] Soul Prison, Shift+[" + keyName(primary()) + "] puppets (" + puppets + "), Shift+["
                 + keyName(mc.options.keyLoadHotbarActivator) + "] telekinesis", 8, height - 55, 0x999999);
+        g.drawString(mc.font, "[" + keyName(secondary()) + "] Soul Killer (50 souls)" + (killer > 0 ? "  [" + (killer / 20 + 1) + " s]" : ""), 8, height - 66, killer > 0 ? 0xFF8080 : 0x999999);
 
         if (miniOn && mc.level != null) {
             double t = miniElapsed + (mc.level.getGameTime() - miniRecv) + mc.getFrameTime();
