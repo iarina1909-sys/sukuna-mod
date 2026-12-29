@@ -1,0 +1,5 @@
+{
+ "type": "origins:simple",
+ "name": "Soul Bar",
+ "description": "You have a soul bar (maximum 5000). Killing a peaceful or neutral mob gives 1 soul, a hostile mob 5, a boss or a player 10. Souls are spent on every ability."
+}

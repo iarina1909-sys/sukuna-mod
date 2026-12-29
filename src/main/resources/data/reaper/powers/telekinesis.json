@@ -1,0 +1,5 @@
+{
+ "type": "origins:simple",
+ "name": "Telekinesis",
+ "description": "Press Shift + the Load toolbar key to switch your M1 to telekinesis: M1 grabs a mob and holds it in front of you, M1 again throws it. Switching has a 2 second cooldown and costs 1 soul."
+}

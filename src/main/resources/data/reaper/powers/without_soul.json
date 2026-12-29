@@ -1,0 +1,5 @@
+{
+ "type": "origins:simple",
+ "name": "Without Soul",
+ "description": "Weakness: mobs that have no soul, such as iron golems, deal double damage to you."
+}

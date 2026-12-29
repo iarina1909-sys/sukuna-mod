@@ -1,0 +1,26 @@
+modLoader="javafml"
+loaderVersion="[47,)"
+license="All Rights Reserved"
+[[mods]]
+modId="reaper"
+version="1.0.0"
+displayName="Reaper Origin"
+description="The Reaper origin: lord of souls on the border of life and death"
+[[dependencies.reaper]]
+modId="forge"
+mandatory=true
+versionRange="[47,)"
+ordering="NONE"
+side="BOTH"
+[[dependencies.reaper]]
+modId="minecraft"
+mandatory=true
+versionRange="[1.20.1,1.21)"
+ordering="NONE"
+side="BOTH"
+[[dependencies.reaper]]
+modId="origins"
+mandatory=false
+versionRange="[1.10,)"
+ordering="AFTER"
+side="BOTH"

@@ -1,0 +1,20 @@
+{
+ "powers": [
+  "reaper:marker",
+  "reaper:eye_of_death",
+  "reaper:soul_bar",
+  "reaper:night_moon",
+  "reaper:no_live",
+  "reaper:heaven",
+  "reaper:without_soul",
+  "reaper:without_your_soul",
+  "reaper:telekinesis"
+ ],
+ "icon": {
+  "item": "minecraft:netherite_hoe"
+ },
+ "order": 101,
+ "impact": 2,
+ "name": "Reaper",
+ "description": "The one who comes on the border of life and death, the lord of souls."
+}
