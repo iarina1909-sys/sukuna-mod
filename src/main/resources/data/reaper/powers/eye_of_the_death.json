@@ -1,0 +1,5 @@
+{
+ "type": "origins:simple",
+ "name": "Eye of the Death",
+ "description": "Mobs, bosses and players with less than 4 hearts left are highlighted."
+}

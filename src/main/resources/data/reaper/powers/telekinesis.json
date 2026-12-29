@@ -1,0 +1,5 @@
+{
+ "type": "origins:simple",
+ "name": "Telekinesis",
+ "description": "Shift + Load toolbar key switches your left click to telekinesis (2 s cooldown, costs 1 soul). Hold left click to grab a mob: it follows your crosshair. Flick the camera and release to throw it."
+}
