@@ -37,7 +37,7 @@ public final class ReaperItems {
 
     public static final RegistryObject<Item> SCYTHE = ITEMS.register("scythe",
             () -> new SwordItem(Tiers.NETHERITE, 3, -2.6F, new Item.Properties().fireResistant()));
-    public static final RegistryObject<Item> SOUL = ITEMS.register("soul", () -> new SoulItem(new Item.Properties().rarity(Rarity.RARE)));
+    public static final RegistryObject<Item> SOUL = ITEMS.register("soul", () -> new Item(new Item.Properties().rarity(Rarity.RARE)));
 
     public static final RegistryObject<Block> TABLE = BLOCKS.register("soul_crafting_table",
             () -> new SoulCraftingTableBlock(BlockBehaviour.Properties.copy(Blocks.CRAFTING_TABLE)));
