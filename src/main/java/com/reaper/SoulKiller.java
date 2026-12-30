@@ -1,5 +1,6 @@
 package com.reaper;
 
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
@@ -47,7 +48,7 @@ public final class SoulKiller {
         LivingEntity t = SoulPrison.lookTarget(p, 4.5, false);
         if (t == null) { ReaperEvents.say(p, "Soul Killer: no target in reach"); return; }
         if (!ReaperEvents.spend(p, COST)) return;
-        COOLDOWN.put(u, now + COOLDOWN_TICKS);
+        COOLDOWN.put(u, now + Ultimate.cooldown(p, COOLDOWN_TICKS));
         ServerLevel l = p.serverLevel();
         p.swing(InteractionHand.MAIN_HAND, true);
         arc(l, p);
@@ -57,7 +58,8 @@ public final class SoulKiller {
         l.playSound(null, p.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 1.5F, 0.5F);
         l.playSound(null, p.blockPosition(), SoundEvents.SOUL_ESCAPE, SoundSource.PLAYERS, 1.2F, 0.8F);
         final int id = t.getId();
-        PENDING.add(new Pending(10, () -> pierce(p, l, id)));
+        final Vec3 where = t.getBoundingBox().getCenter();
+        PENDING.add(new Pending(10, () -> pierce(p, l, id, where)));
         ReaperEvents.sync(p);
     }
 
@@ -70,9 +72,10 @@ public final class SoulKiller {
         }
     }
 
-    private static void pierce(ServerPlayer p, ServerLevel l, int id) {
-        if (!(l.getEntity(id) instanceof LivingEntity t) || !t.isAlive()) return;
-        Vec3 c = t.getBoundingBox().getCenter();
+    private static void pierce(ServerPlayer p, ServerLevel l, int id, Vec3 lastSeen) {
+        LivingEntity t = l.getEntity(id) instanceof LivingEntity le ? le : null;
+        boolean alive = t != null && t.isAlive();
+        Vec3 c = t != null ? t.getBoundingBox().getCenter() : lastSeen; // the tentacle also shows if the strike already killed the target
         Vec3 away = new Vec3(c.x - p.getX(), 0, c.z - p.getZ());
         away = away.lengthSqr() < 1.0E-4 ? p.getLookAngle().multiply(1, 0, 1) : away;
         away = away.normalize();
@@ -83,7 +86,8 @@ public final class SoulKiller {
             Vec3 at = start.add(dir.scale(i * 0.55));
             l.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, at.x, at.y, at.z, 2, 0.1, 0.1, 0.1, 0.02);
         }
-        l.playSound(null, t.blockPosition(), SoundEvents.WARDEN_ATTACK_IMPACT, SoundSource.PLAYERS, 1.4F, 0.9F);
+        l.playSound(null, BlockPos.containing(c), SoundEvents.WARDEN_ATTACK_IMPACT, SoundSource.PLAYERS, 1.4F, 0.9F);
+        if (!alive) return;
         t.invulnerableTime = 0;
         t.hurt(p.damageSources().playerAttack(p), 4.0F); // 2 hearts
         if (t instanceof Player) t.addEffect(new MobEffectInstance(MobEffects.BLINDNESS, 60, 0)); // blinds only players, 3 s

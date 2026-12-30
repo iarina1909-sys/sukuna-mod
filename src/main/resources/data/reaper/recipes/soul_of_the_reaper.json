@@ -1,0 +1,74 @@
+{
+ "type": "reaper:soul_crafting",
+ "pattern": [
+  "         P         ",
+  "         N         ",
+  "        NYN        ",
+  "  IOI    N    IOI  ",
+  " I GOI       IOG I ",
+  "I  G OI     IO G  I",
+  "IRLGLROI F IORLGLRI",
+  "IE G EKOIIIOKE G EI",
+  "I EGE RIEKEIR EGE I",
+  "IGNWNBGIKZKIGBNWNGI",
+  "I EGE RIEKEIR EGE I",
+  "IE G EKOIIIOKE G EI",
+  "IRLGLROKRGRKORLGLRI",
+  " I G OR KBK RO G  I",
+  "  IGO LK N KL OGI  ",
+  "  IOGGGGGWGGGGGOI  ",
+  "   I  LK N KL  I   ",
+  "    I R KGK R I    ",
+  "     IIIIIIIII     "
+ ],
+ "key": {
+  "P": {
+   "item": "minecraft:ender_pearl"
+  },
+  "N": {
+   "item": "minecraft:nether_star"
+  },
+  "Y": {
+   "item": "reaper:scythe"
+  },
+  "I": {
+   "item": "reaper:soul_iron_ingot"
+  },
+  "O": {
+   "item": "minecraft:obsidian"
+  },
+  "G": {
+   "item": "minecraft:netherite_ingot"
+  },
+  "R": {
+   "type": "forge:nbt",
+   "item": "minecraft:potion",
+   "nbt": "{Potion:\"minecraft:regeneration\"}"
+  },
+  "L": {
+   "item": "minecraft:leather"
+  },
+  "E": {
+   "item": "minecraft:echo_shard"
+  },
+  "K": {
+   "item": "minecraft:ender_eye"
+  },
+  "F": {
+   "item": "minecraft:disc_fragment_5"
+  },
+  "W": {
+   "item": "origins:orb_of_origin"
+  },
+  "B": {
+   "item": "minecraft:experience_bottle"
+  },
+  "Z": {
+   "item": "reaper:soul"
+  }
+ },
+ "result": {
+  "item": "reaper:soul_of_the_reaper",
+  "count": 1
+ }
+}

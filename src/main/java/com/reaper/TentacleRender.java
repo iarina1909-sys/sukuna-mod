@@ -24,7 +24,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 @Mod.EventBusSubscriber(modid = "reaper", value = Dist.CLIENT)
 public final class TentacleRender {
     private static final ResourceLocation TEX = new ResourceLocation("reaper", "textures/misc/tentacle.png");
-    private static final int LIFE = 20, SEGS = 16;
+    private static final int LIFE = 26, SEGS = 16;
     private static final double LENGTH = 4.8;
     private record Fx(Vec3 start, Vec3 dir, long birth) { }
     private static final List<Fx> FX = new CopyOnWriteArrayList<>();
@@ -54,7 +54,7 @@ public final class TentacleRender {
         for (Fx fx : FX) {
             double age = mc.level.getGameTime() - fx.birth + e.getPartialTick();
             if (age > LIFE) { FX.remove(fx); continue; }
-            double f = age < 6 ? age / 6 : age < 13 ? 1 : 1 - (age - 13) / (LIFE - 13); // bursts out fast, stays, pulls back
+            double f = age < 6 ? age / 6 : age < 18 ? 1 : 1 - (age - 18) / (LIFE - 18); // bursts out fast, stays, pulls back
             draw(vc, last.pose(), last.normal(), mc, fx, f, age);
         }
         ps.popPose();
@@ -74,7 +74,7 @@ public final class TentacleRender {
                     .add(up.scale(Math.cos(age * 0.6 + i * 0.7) * 0.12 * wave * f));
         }
         for (int i = 0; i < SEGS; i++) {
-            float ra = (float) (0.2 * (1 - 0.85 * i / SEGS)), rb = (float) (0.2 * (1 - 0.85 * (i + 1) / SEGS));
+            float ra = (float) (0.26 * (1 - 0.8 * i / SEGS)), rb = (float) (0.26 * (1 - 0.8 * (i + 1) / SEGS));
             prism(vc, m, n, pts[i], pts[i + 1], ra, rb, light);
             if (i % 3 == 1 && i < SEGS - 1) { // bone spikes
                 Vec3 dd = pts[i + 1].subtract(pts[i]).normalize();

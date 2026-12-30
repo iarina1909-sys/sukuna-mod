@@ -83,6 +83,7 @@ public final class ReaperEvents {
     static void setSouls(Player p, int v) { p.getPersistentData().putInt(SOULS, Mth.clamp(v, 0, MAX_SOULS)); }
 
     static boolean spend(ServerPlayer p, int n) {
+        if (Ultimate.active(p)) return true; // abilities are free in the ultimate form
         if (souls(p) < n) { say(p, "Not enough souls"); return false; }
         setSouls(p, souls(p) - n);
         return true;

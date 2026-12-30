@@ -37,14 +37,23 @@ public class SoulCraftScreen extends AbstractContainerScreen<SoulCraftMenu> {
         topPos = (int) ((height / fit - imageHeight) / 2F);
     }
 
+    private boolean scaled;
+
     @Override
     public void render(GuiGraphics g, int mx, int my, float partial) {
         renderBackground(g);
+        scaled = true;
         g.pose().pushPose();
         g.pose().scale(fit, fit, 1F);
         super.render(g, (int) (mx / fit), (int) (my / fit), partial);
-        renderTooltip(g, (int) (mx / fit), (int) (my / fit));
         g.pose().popPose();
+        scaled = false;
+        super.renderTooltip(g, mx, my); // tooltips are drawn at normal size, in real screen coordinates
+    }
+
+    @Override
+    protected void renderTooltip(GuiGraphics g, int x, int y) {
+        if (!scaled) super.renderTooltip(g, x, y);
     }
 
     @Override public boolean mouseClicked(double x, double y, int b) { return super.mouseClicked(x / fit, y / fit, b); }
