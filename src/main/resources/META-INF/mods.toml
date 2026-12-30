@@ -3,7 +3,7 @@ loaderVersion="[47,)"
 license="All Rights Reserved"
 [[mods]]
 modId="reaper"
-version="1.4.2"
+version="1.4.3"
 displayName="Reaper origin"
 description="The Reaper origin: lord of souls on the border of life and death"
 [[dependencies.reaper]]

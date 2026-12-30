@@ -41,6 +41,7 @@ public final class ReaperItems {
 
     public static final RegistryObject<Block> TABLE = BLOCKS.register("soul_crafting_table",
             () -> new SoulCraftingTableBlock(BlockBehaviour.Properties.copy(Blocks.CRAFTING_TABLE)));
+    public static final RegistryObject<Item> SOUL_IRON = ITEMS.register("soul_iron_ingot", () -> new Item(new Item.Properties()));
     public static final RegistryObject<Item> TABLE_ITEM = ITEMS.register("soul_crafting_table",
             () -> new BlockItem(TABLE.get(), new Item.Properties()));
     public static final RegistryObject<MenuType<SoulCraftMenu>> CRAFT_MENU = MENUS.register("soul_crafting",
@@ -63,7 +64,7 @@ public final class ReaperItems {
         @SubscribeEvent
         public static void tab(BuildCreativeModeTabContentsEvent e) {
             if (e.getTabKey() == CreativeModeTabs.COMBAT) e.accept(SCYTHE);
-            if (e.getTabKey() == CreativeModeTabs.INGREDIENTS) e.accept(SOUL);
+            if (e.getTabKey() == CreativeModeTabs.INGREDIENTS) { e.accept(SOUL); e.accept(SOUL_IRON); }
             if (e.getTabKey() == CreativeModeTabs.FUNCTIONAL_BLOCKS) e.accept(TABLE_ITEM);
         }
     }
