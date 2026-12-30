@@ -83,7 +83,6 @@ public final class ReaperEvents {
     static void setSouls(Player p, int v) { p.getPersistentData().putInt(SOULS, Mth.clamp(v, 0, MAX_SOULS)); }
 
     static boolean spend(ServerPlayer p, int n) {
-        if (Ultimate.active(p)) return true; // abilities are free in the ultimate form
         if (souls(p) < n) { say(p, "Not enough souls"); return false; }
         setSouls(p, souls(p) - n);
         return true;
@@ -95,6 +94,7 @@ public final class ReaperEvents {
         long left = Math.max(0, CD.getOrDefault(p.getUUID(), 0L) - p.level().getGameTime());
         ReaperMod.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p),
                 new ReaperMod.State(ACTIVE.contains(p.getUUID()), souls(p), TELE.contains(p.getUUID()), (int) left, SoulPrison.count(p), SoulKiller.cooldownLeft(p), SoulPrison.voided(p), SoulPrison.cooldownLeft(p)));
+        Ultimate.syncState(p);
     }
 
     // ------------------------------------------------------------------ per player tick
@@ -141,7 +141,13 @@ public final class ReaperEvents {
     }
 
     // ------------------------------------------------------------------ telekinesis
+    static void setTele(ServerPlayer p, boolean on) {
+        if (on) TELE.add(p.getUUID());
+        else { TELE.remove(p.getUUID()); release(p); }
+    }
+
     static void toggle(ServerPlayer p) {
+        if (Ultimate.active(p)) return; // in the awakened form the M1 cycle is handled by Ultimate
         UUID u = p.getUUID();
         if (!ACTIVE.contains(u) || !p.isAlive()) return;
         long now = p.level().getGameTime();

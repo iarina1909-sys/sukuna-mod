@@ -35,6 +35,6 @@ public class SoulOfTheReaperItem extends Item {
 
     @Override
     public void appendHoverText(ItemStack stack, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
-        tooltip.add(Component.literal("Reaper: right click to enter the ultimate form"));
+        tooltip.add(Component.literal("Reaper: right click to awaken (ultimate form)"));
     }
 }

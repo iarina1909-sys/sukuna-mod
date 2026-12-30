@@ -118,6 +118,7 @@ public final class SoulPrison {
 
     // ------------------------------------------------------------------ capture and the mini-game
     static void primary(ServerPlayer p) {
+        if (Ultimate.active(p)) return; // puppet skills do not exist in the awakened form
         UUID u = p.getUUID();
         if (!ReaperEvents.ACTIVE.contains(u) || !p.isAlive()) return;
         long now = p.level().getGameTime();
@@ -134,7 +135,7 @@ public final class SoulPrison {
         if (target == null) { ReaperEvents.say(p, "Soul Prison: look at a mob"); return; }
         if (target.getMaxHealth() > 100.0F) { ReaperEvents.say(p, "This soul is too strong (over 50 hearts)"); return; }
         if (!ReaperEvents.spend(p, COST)) return;
-        COOLDOWN.put(u, now + Ultimate.cooldown(p, COOLDOWN_TICKS)); // 25 s from the start of the attempt
+        COOLDOWN.put(u, now + COOLDOWN_TICKS); // 25 s from the start of the attempt
         double half = Math.max(0.08, 0.25 - target.getMaxHealth() / 100.0 * 0.12); // stronger mobs: smaller zone
         Capture cap = new Capture(target.getId(), now, target.isNoAi(), half);
         cap.center = 0.25 + p.getRandom().nextDouble() * 0.5;
@@ -272,6 +273,7 @@ public final class SoulPrison {
 
     // ------------------------------------------------------------------ commands (the menu)
     static void command(ServerPlayer p, int n) {
+        if (Ultimate.active(p)) return;
         UUID u = p.getUUID();
         if (!ReaperEvents.ACTIVE.contains(u) || !p.isAlive()) return;
         if (count(p) == 0 && voided(p) == 0) { ReaperEvents.say(p, "You have no puppets"); return; }

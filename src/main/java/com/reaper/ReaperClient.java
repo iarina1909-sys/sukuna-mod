@@ -77,6 +77,7 @@ public final class ReaperClient {
         public static void key(InputEvent.Key e) {
             Minecraft mc = Minecraft.getInstance();
             if (!active || e.getAction() != 1 || mc.screen != null || mc.player == null) return;
+            if (UltClient.ult && UltClient.key(e.getKey(), e.getScanCode())) return;
             if (Screen.hasShiftDown() && mc.options.keyLoadHotbarActivator.matches(e.getKey(), e.getScanCode())) {
                 ReaperMod.CHANNEL.sendToServer(new ReaperMod.Toggle());
                 return;
@@ -91,6 +92,7 @@ public final class ReaperClient {
         public static void mouse(InputEvent.MouseButton.Post e) {
             Minecraft mc = Minecraft.getInstance();
             if (!active || e.getAction() != 1 || mc.screen != null || mc.player == null) return;
+            if (UltClient.ult) { UltClient.mouse(e.getButton()); return; }
             KeyMapping pr = primary();
             if (pr != null && pr.matchesMouse(e.getButton())) primaryPressed(mc);
             KeyMapping se = secondary();
@@ -99,6 +101,12 @@ public final class ReaperClient {
 
         @SubscribeEvent
         public static void attack(InputEvent.InteractionKeyMappingTriggered e) {
+            if (UltClient.ult && e.isAttack() && (UltClient.dragon || UltClient.m1 == 2)) { // claws
+                e.setCanceled(true);
+                e.setSwingHand(false);
+                ReaperMod.CHANNEL.sendToServer(new ReaperMod.UKey(7));
+                return;
+            }
             if (active && tele && e.isAttack()) {
                 e.setCanceled(true);
                 e.setSwingHand(false);
@@ -136,6 +144,7 @@ public final class ReaperClient {
         g.drawString(mc.font, "Souls " + souls + "/" + ReaperEvents.MAX_SOULS, 8, height - 33, 0xFFFFFF);
         g.fill(7, height - 23, 90, height - 16, 0xFF000000);
         g.fill(8, height - 22, 8 + (int) (81 * Math.min(1f, souls / (float) ReaperEvents.MAX_SOULS)), height - 17, 0xFF39E6D0);
+        if (UltClient.ult) { UltClient.hud(g, width, height); return; }
         String mode = tele ? "Telekinesis: ON (hold M1)" : "M1: normal";
         if (cooldown > 0) mode += "  [" + (cooldown / 20 + 1) + " s]";
         g.drawString(mc.font, mode, 8, height - 44, tele ? 0x7FFFE8 : 0x999999);

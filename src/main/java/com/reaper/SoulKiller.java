@@ -40,6 +40,7 @@ public final class SoulKiller {
     }
 
     static void use(ServerPlayer p) {
+        if (Ultimate.active(p)) return;
         UUID u = p.getUUID();
         if (!ReaperEvents.ACTIVE.contains(u) || !p.isAlive() || p.isSpectator()) return;
         long now = p.level().getGameTime();
@@ -48,7 +49,7 @@ public final class SoulKiller {
         LivingEntity t = SoulPrison.lookTarget(p, 4.5, false);
         if (t == null) { ReaperEvents.say(p, "Soul Killer: no target in reach"); return; }
         if (!ReaperEvents.spend(p, COST)) return;
-        COOLDOWN.put(u, now + Ultimate.cooldown(p, COOLDOWN_TICKS));
+        COOLDOWN.put(u, now + COOLDOWN_TICKS);
         ServerLevel l = p.serverLevel();
         p.swing(InteractionHand.MAIN_HAND, true);
         arc(l, p);
