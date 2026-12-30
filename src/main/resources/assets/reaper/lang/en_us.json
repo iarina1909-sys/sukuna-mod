@@ -1,3 +1,5 @@
 {
- "item.reaper.scythe": "Reaper's Scythe"
+ "item.reaper.scythe": "Reaper's Scythe",
+ "item.reaper.soul": "Soul",
+ "block.reaper.soul_crafting_table": "Soul Crafting Table"
 }
