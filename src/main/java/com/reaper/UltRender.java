@@ -107,6 +107,14 @@ public final class UltRender {
                 wing(vc, ps, light, side, flap * 0.7 - 0.5, 1.2, -1);
                 ps.popPose();
             }
+            // glowing eyes
+            VertexConsumer ev = buf.getBuffer(RenderType.entityCutoutNoCull(HALO));
+            if (void2) { cr = 90; cg = 230; cb = 255; } else { cr = 255; cg = 30; cb = 40; }
+            for (int side = -1; side <= 1; side += 2) {
+                double x0 = side * 0.19, x1 = side * 0.06;
+                quad(ev, ps.last(), new Vec3(x0, -0.2, -0.255), new Vec3(x1, -0.2, -0.255), new Vec3(x1, -0.14, -0.255), new Vec3(x0, -0.14, -0.255), FULL_BRIGHT, new Vec3(0, 0, -1));
+            }
+            cr = 255; cg = 255; cb = 255;
             // the halo of a god: a bright ring behind the head
             VertexConsumer hv = buf.getBuffer(RenderType.entityCutoutNoCull(HALO));
             if (void2) { cr = 90; cg = 230; cb = 255; } else { cr = 255; cg = 40; cb = 60; }

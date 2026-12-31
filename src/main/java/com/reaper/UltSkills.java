@@ -731,6 +731,19 @@ public final class UltSkills {
     }
 
     /** During the Eclipse the Void Sovereign heals for 30 percent of the damage he deals. */
+    /** The Sword of the Seven Worlds: Wither II, lifesteal and an execution under 15 percent health. */
+    @SubscribeEvent
+    public static void swordHit(LivingHurtEvent e) {
+        if (!(e.getSource().getEntity() instanceof ServerPlayer sp) || e.getSource().getDirectEntity() != sp) return;
+        Ultimate.Data d = Ultimate.data(sp);
+        if (d == null || !sp.getMainHandItem().is(Ultimate.weapon(d.form))) return;
+        LivingEntity t = e.getEntity();
+        sp.heal(e.getAmount() * 0.1F);
+        t.addEffect(new MobEffectInstance(MobEffects.WITHER, 60, 1));
+        boolean boss = t instanceof net.minecraft.world.entity.boss.enderdragon.EnderDragon || t instanceof net.minecraft.world.entity.boss.wither.WitherBoss;
+        if (!boss && !(t instanceof net.minecraft.world.entity.player.Player) && t.getHealth() - e.getAmount() < t.getMaxHealth() * 0.15F) e.setAmount(t.getHealth() + 1000.0F);
+    }
+
     @SubscribeEvent
     public static void lifesteal(LivingHurtEvent e) {
         if (!(e.getSource().getEntity() instanceof ServerPlayer sp)) return;

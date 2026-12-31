@@ -275,7 +275,9 @@ public final class ReaperEvents {
             if (p != null && ACTIVE.contains(p.getUUID())) killer = p;
         }
         if (killer == null || v == killer) return;
-        int gain = v instanceof Player || v.getType().is(Tags.EntityTypes.BOSSES) ? 10 : v instanceof Enemy ? 5 : 1;
+        boolean awake = Ultimate.active(killer);
+        int gain = v instanceof Player || v.getType().is(Tags.EntityTypes.BOSSES) ? (awake ? 1000 : 10) : v instanceof Enemy ? (awake ? 100 : 5) : (awake ? 50 : 1);
+        if (awake) killer.heal(4.0F); // the souls feed him
         setSouls(killer, souls(killer) + gain);
         say(killer, "+" + gain + " soul" + (gain > 1 ? "s" : ""));
         sync(killer);

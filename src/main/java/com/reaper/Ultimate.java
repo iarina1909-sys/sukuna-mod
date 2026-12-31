@@ -108,6 +108,13 @@ public final class Ultimate {
         l.playSound(null, p.blockPosition(), SoundEvents.ENDER_DRAGON_GROWL, SoundSource.PLAYERS, 2.0F, 0.5F);
         l.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, p.getX(), p.getY() + 1, p.getZ(), 200, 0.8, 1.2, 0.8, 0.2);
         l.sendParticles(ParticleTypes.SOUL, p.getX(), p.getY() + 1, p.getZ(), 80, 1.0, 1.2, 1.0, 0.1);
+        p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket(10, 60, 20));
+        p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket(
+                net.minecraft.network.chat.Component.literal(form == 2 ? "VOID SOVEREIGN" : "MONARCH OF DEATH").withStyle(form == 2 ? net.minecraft.ChatFormatting.AQUA : net.minecraft.ChatFormatting.DARK_RED, net.minecraft.ChatFormatting.BOLD)));
+        for (int i = 0; i < 80; i++) { // a shockwave ring
+            double a = i * Math.PI / 40;
+            for (int r = 1; r <= 6; r++) l.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, p.getX() + Math.cos(a) * r * 2, p.getY() + 0.2, p.getZ() + Math.sin(a) * r * 2, 1, 0, 0.05, 0, 0.15);
+        }
         ReaperEvents.say(p, form == 2 ? "AWAKENING: Void Sovereign" : "AWAKENING: Monarch of Death (Creator mode)");
         ReaperEvents.sync(p);
         broadcast(p, d);
@@ -277,6 +284,32 @@ public final class Ultimate {
             }
         }
         p.fallDistance = 0;
+        double ph = t * 0.07; // magic circle under the feet and orbiting souls
+        if (t % 2 == 0) {
+            net.minecraft.core.particles.ParticleOptions col = d.form == 2
+                    ? new net.minecraft.core.particles.DustParticleOptions(new org.joml.Vector3f(0.3F, 0.9F, 1.0F), 1.2F)
+                    : new net.minecraft.core.particles.DustParticleOptions(new org.joml.Vector3f(0.9F, 0.1F, 0.2F), 1.2F);
+            for (int i = 0; i < 18; i++) {
+                double a = ph + i * Math.PI / 9;
+                l.sendParticles(col, p.getX() + Math.cos(a) * 2.2, p.getY() + 0.05, p.getZ() + Math.sin(a) * 2.2, 1, 0, 0, 0, 0);
+            }
+            for (int i = 0; i < 6; i++) { // hexagram
+                double a = -ph + i * Math.PI / 3, b = -ph + (i + 2) * Math.PI / 3;
+                for (double s = 0; s < 1; s += 0.25)
+                    l.sendParticles(col, p.getX() + Math.cos(a) * 2.2 * (1 - s) + Math.cos(b) * 2.2 * s, p.getY() + 0.05, p.getZ() + Math.sin(a) * 2.2 * (1 - s) + Math.sin(b) * 2.2 * s, 1, 0, 0, 0, 0);
+            }
+            for (int i = 0; i < 6; i++) {
+                double a = ph * 2 + i * Math.PI / 3;
+                l.sendParticles(ParticleTypes.SOUL, p.getX() + Math.cos(a) * 1.4, p.getY() + 1.0 + Math.sin(ph * 3 + i) * 0.5, p.getZ() + Math.sin(a) * 1.4, 1, 0, 0, 0, 0);
+            }
+        }
+        if (p.getDeltaMovement().horizontalDistanceSqr() > 0.01 && p.onGround())
+            l.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, p.getX(), p.getY() + 0.1, p.getZ(), 2, 0.2, 0.02, 0.2, 0.01);
+        if (t % 20 == 10) { // a god shakes off curses
+            java.util.List<net.minecraft.world.effect.MobEffect> bad = new java.util.ArrayList<>();
+            for (MobEffectInstance m : p.getActiveEffects()) if (m.getEffect().getCategory() == net.minecraft.world.effect.MobEffectCategory.HARMFUL) bad.add(m.getEffect());
+            for (var m : bad) p.removeEffect(m);
+        }
         if (t % 20 == 0) {
             ReaperEvents.setSouls(p, ReaperEvents.souls(p) + 10); // 10 souls per second
             if (Math.abs(p.getMaxHealth() - targetHp(d)) > 0.01F) applyHealth(p, d);
