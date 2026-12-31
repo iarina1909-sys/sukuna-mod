@@ -37,7 +37,7 @@ import java.util.concurrent.ConcurrentHashMap;
  */
 @Mod.EventBusSubscriber(modid = "reaper")
 public final class Ultimate {
-    static final int DURATION = 30 * 60 * 20; // my choice: the awakening lasts 30 minutes
+    static final String TAG = "reaper_awake"; // 1 = Reaper Monarch form, 2 = Void Sovereign form; kept forever
     static final ResourceKey<Level> DOMAIN = ResourceKey.create(Registries.DIMENSION, new ResourceLocation("reaper", "domain"));
     private static final UUID HP_MOD = UUID.fromString("5a1f0c7e-9b0e-4d0a-8a55-6f1d2c3b4a10");
     static final Map<UUID, Data> DATA = new ConcurrentHashMap<>();
@@ -45,8 +45,8 @@ public final class Ultimate {
     record Snap(ResourceKey<Level> dim, double x, double y, double z, float yRot, float xRot, float hp) { }
 
     static final class Data {
-        long end, dragonEnd, jawUntil;
-        int mode, m1, lastFlags = -1;
+        long dragonEnd, jawUntil, eclipseEnd;
+        int form = 1, mode, m1, lastFlags = -1;
         boolean dragon, dmgOn = true;
         final long[] cd = new long[16];
         final ArrayDeque<Snap> hist = new ArrayDeque<>();
@@ -55,10 +55,13 @@ public final class Ultimate {
 
     static Data data(ServerPlayer p) { return DATA.get(p.getUUID()); }
 
-    static boolean active(ServerPlayer p) {
-        Data d = DATA.get(p.getUUID());
-        return d != null && d.end > p.level().getGameTime();
-    }
+    static boolean active(ServerPlayer p) { return DATA.containsKey(p.getUUID()); }
+
+    static double targetHp(Data d) { return d.form == 2 ? 80.0 : 60.0; }
+
+    static Item weapon(int form) { return form == 2 ? ReaperItems.VOID_SCYTHE.get() : ReaperItems.SWORD.get(); }
+
+    static boolean flies(Data d) { return d.dragon || d.form == 2; }
 
     /** Below 10 hearts every attack of the Reaper moves in slow motion. */
     static boolean slow(ServerPlayer p) { return active(p) && p.getHealth() < 20.0F; }
@@ -77,50 +80,81 @@ public final class Ultimate {
 
     static int flags(ServerPlayer p, Data d) {
         long now = p.level().getGameTime();
-        return (d.end > now ? 1 : 0) | (d.dragon ? 2 : 0) | (now < d.jawUntil ? 4 : 0);
+        return 1 | (d.dragon ? 2 : 0) | (now < d.jawUntil ? 4 : 0) | (d.form == 2 ? 8 : 0);
     }
 
     // ------------------------------------------------------------------ start / end
-    static boolean start(ServerPlayer p) {
+    static boolean start(ServerPlayer p, int form) {
         if (!ReaperEvents.ACTIVE.contains(p.getUUID())) return false;
-        if (active(p)) { ReaperEvents.say(p, "You are already awakened"); return false; }
+        Data old = data(p);
+        if (old != null && old.form == form) { ReaperEvents.say(p, "You are already awakened in this form"); return false; }
+        if (old != null) end(p, null, false); // switching forms
         Data d = new Data();
-        d.end = p.level().getGameTime() + DURATION;
+        d.form = form;
         DATA.put(p.getUUID(), d);
-        applyHealth(p);
+        p.getPersistentData().putInt(TAG, form);
+        applyHealth(p, d);
         p.setHealth(p.getMaxHealth());
-        ItemStack sword = new ItemStack(ReaperItems.SWORD.get());
-        if (!p.getInventory().add(sword)) p.drop(sword, false);
+        giveWeapon(p, d);
         ServerLevel l = p.serverLevel();
-        l.playSound(null, p.blockPosition(), SoundEvents.WITHER_SPAWN, SoundSource.PLAYERS, 0.8F, 1.4F);
-        l.playSound(null, p.blockPosition(), SoundEvents.SOUL_ESCAPE, SoundSource.PLAYERS, 2.0F, 0.6F);
-        l.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, p.getX(), p.getY() + 1, p.getZ(), 120, 0.6, 1.0, 0.6, 0.12);
-        l.sendParticles(ParticleTypes.SOUL, p.getX(), p.getY() + 1, p.getZ(), 60, 0.8, 1.0, 0.8, 0.08);
-        ReaperEvents.say(p, "AWAKENING: Creator mode");
+        for (int i = 0; i < 3; i++) { // thunder around the new monarch (no damage)
+            net.minecraft.world.entity.LightningBolt bolt = net.minecraft.world.entity.EntityType.LIGHTNING_BOLT.create(l);
+            if (bolt == null) continue;
+            bolt.moveTo(p.getX() + (i - 1) * 3, p.getY(), p.getZ() + (i == 1 ? 3 : -2));
+            bolt.setVisualOnly(true);
+            l.addFreshEntity(bolt);
+        }
+        l.playSound(null, p.blockPosition(), SoundEvents.WITHER_SPAWN, SoundSource.PLAYERS, 1.2F, 0.7F);
+        l.playSound(null, p.blockPosition(), SoundEvents.ENDER_DRAGON_GROWL, SoundSource.PLAYERS, 2.0F, 0.5F);
+        l.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, p.getX(), p.getY() + 1, p.getZ(), 200, 0.8, 1.2, 0.8, 0.2);
+        l.sendParticles(ParticleTypes.SOUL, p.getX(), p.getY() + 1, p.getZ(), 80, 1.0, 1.2, 1.0, 0.1);
+        ReaperEvents.say(p, form == 2 ? "AWAKENING: Void Sovereign" : "AWAKENING: Monarch of Death (Creator mode)");
         ReaperEvents.sync(p);
         broadcast(p, d);
         return true;
     }
 
-    static void end(ServerPlayer p, String msg) {
+    private static void giveWeapon(ServerPlayer p, Data d) {
+        Item w = weapon(d.form);
+        if (p.getInventory().contains(new ItemStack(w))) return;
+        ItemStack s = new ItemStack(w);
+        if (!p.getInventory().add(s)) p.drop(s, false);
+    }
+
+    /** Brings the awakening back after a death, a relog or a restart. */
+    static void restore(ServerPlayer p) {
+        int form = p.getPersistentData().getInt(TAG);
+        if (form <= 0 || DATA.containsKey(p.getUUID())) return;
+        Data d = new Data();
+        d.form = form;
+        DATA.put(p.getUUID(), d);
+        applyHealth(p, d);
+        giveWeapon(p, d);
+        ReaperEvents.sync(p);
+        broadcast(p, d);
+    }
+
+    /** @param clear true when the awakening is really over (not a death, relog or form switch) */
+    static void end(ServerPlayer p, String msg, boolean clear) {
         Data d = DATA.remove(p.getUUID());
+        if (clear) p.getPersistentData().remove(TAG);
         if (d == null) return;
-        if (d.dragon) UltSkills.restoreFlight(p);
+        if (flies(d)) UltSkills.restoreFlight(p);
         AttributeInstance a = p.getAttribute(Attributes.MAX_HEALTH);
         if (a != null) a.removeModifier(HP_MOD);
         if (p.getHealth() > p.getMaxHealth()) p.setHealth(p.getMaxHealth());
-        Item sword = ReaperItems.SWORD.get();
-        p.getInventory().clearOrCountMatchingItems(s -> s.is(sword), -1, p.inventoryMenu.getCraftSlots());
+        Item w1 = ReaperItems.SWORD.get(), w2 = ReaperItems.VOID_SCYTHE.get();
+        p.getInventory().clearOrCountMatchingItems(s -> s.is(w1) || s.is(w2), -1, p.inventoryMenu.getCraftSlots());
         if (msg != null) ReaperEvents.say(p, msg);
         ReaperMod.CHANNEL.send(PacketDistributor.ALL.noArg(), new ReaperMod.UBroadcast(p.getUUID(), 0));
         ReaperEvents.sync(p);
     }
 
-    private static void applyHealth(ServerPlayer p) {
+    private static void applyHealth(ServerPlayer p, Data d) {
         AttributeInstance a = p.getAttribute(Attributes.MAX_HEALTH);
         if (a == null) return;
         a.removeModifier(HP_MOD);
-        double need = 60.0 - a.getValue(); // 30 hearts in total
+        double need = targetHp(d) - a.getValue(); // 30 hearts (40 in the Void Sovereign form) in total
         a.addTransientModifier(new AttributeModifier(HP_MOD, "reaper_ultimate", need, AttributeModifier.Operation.ADDITION));
     }
 
@@ -135,12 +169,12 @@ public final class Ultimate {
     static void syncState(ServerPlayer p) {
         Data d = DATA.get(p.getUUID());
         ReaperMod.UState s;
-        if (d == null) s = new ReaperMod.UState(false, 0, 0, false, false, false, 0, 0, 0, 0, 0);
+        if (d == null) s = new ReaperMod.UState(false, 0, 0, 0, false, false, false, 0, 0, 0, 0);
         else {
-            long now = p.level().getGameTime();
-            int[] c = d.mode == 0 ? new int[]{rem(p, d, 0), rem(p, d, 1), rem(p, d, 2), rem(p, d, 3)}
+            int[] c = d.form == 2 ? new int[]{rem(p, d, 12), rem(p, d, 13), rem(p, d, 14), rem(p, d, 15)}
+                    : d.mode == 0 ? new int[]{rem(p, d, 0), rem(p, d, 1), rem(p, d, 2), rem(p, d, 3)}
                     : new int[]{rem(p, d, 4), rem(p, d, 5), rem(p, d, 6), 0};
-            s = new ReaperMod.UState(true, d.mode, d.m1, d.dragon, p.level().dimension() == DOMAIN, d.dmgOn, c[0], c[1], c[2], c[3], (int) Math.max(0, d.end - now));
+            s = new ReaperMod.UState(true, d.form, d.mode, d.m1, d.dragon, p.level().dimension() == DOMAIN, d.dmgOn, c[0], c[1], c[2], c[3]);
         }
         ReaperMod.CHANNEL.send(PacketDistributor.PLAYER.with(() -> p), s);
     }
@@ -152,6 +186,7 @@ public final class Ultimate {
         switch (kind) {
             case 4 -> { d.dmgOn = !d.dmgOn; ReaperEvents.say(p, "Domain damage: " + (d.dmgOn ? "ON" : "OFF")); ReaperEvents.sync(p); return; }
             case 5 -> {
+                if (d.form == 2) return;
                 if (d.dragon) { ReaperEvents.say(p, "Return to the human form first"); return; }
                 d.mode ^= 1;
                 ReaperEvents.say(p, d.mode == 0 ? "Mode: CREATOR" : "Mode: DESTRUCTIVE / DEATH");
@@ -162,7 +197,18 @@ public final class Ultimate {
             case 7 -> { UltSkills.claw(p, d); return; }
             default -> { }
         }
-        if (kind >= 10 && kind <= 15) { if (d.mode == 0 && !d.dragon) UltSkills.menu(p, d, kind - 10); return; }
+        if (kind >= 10 && kind <= 20) { if (d.form == 1 && d.mode == 0 && !d.dragon) UltSkills.menu(p, d, kind - 10); return; }
+        if (d.form == 2) {
+            switch (kind) {
+                case 0 -> UltSkills.rift(p, d);
+                case 1 -> UltSkills.shadowStep(p, d);
+                case 2 -> UltSkills.eclipse(p, d);
+                case 3 -> UltSkills.reaping(p, d);
+                default -> { }
+            }
+            ReaperEvents.sync(p);
+            return;
+        }
         if (d.dragon) { UltSkills.dragonKey(p, d, kind); return; }
         if (d.mode == 0) {
             switch (kind) {
@@ -200,45 +246,73 @@ public final class Ultimate {
         Data d = DATA.get(p.getUUID());
         if (d == null) return;
         long now = p.level().getGameTime();
-        if (d.end <= now || !ReaperEvents.ACTIVE.contains(p.getUUID())) { end(p, "The awakening fades"); return; }
+        if (p.tickCount > 100 && !ReaperEvents.ACTIVE.contains(p.getUUID())) { end(p, "The awakening fades (you are not a Reaper)", true); return; }
         if (!p.isAlive()) return;
         int t = p.tickCount;
+        ServerLevel l = p.serverLevel();
         if (t % 10 == 0) {
-            p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 30, 1, false, false));      // Strength II
-            p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 30, 2, false, false)); // Resistance III
+            if (d.form == 2) {
+                p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 30, 2, false, false));      // Strength III
+                p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 30, 1, false, false)); // Resistance II
+                p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 30, 0, false, false));
+            } else {
+                p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 30, 1, false, false));      // Strength II
+                p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 30, 2, false, false)); // Resistance III
+            }
+            p.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 40, 0, false, false));
+            // the aura of a monarch: everything close to him is weakened and slowed
+            for (net.minecraft.world.entity.LivingEntity x : l.getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class, p.getBoundingBox().inflate(8), y -> UltSkills.valid(p, y))) {
+                x.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 40, 0, true, false));
+                x.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 0, true, false));
+            }
         }
+        if (t % 100 == 0) p.addEffect(new MobEffectInstance(MobEffects.NIGHT_VISION, 320, 0, false, false));
+        if (t % 3 == 0) { // dark flames around the body
+            if (d.form == 2) {
+                l.sendParticles(ParticleTypes.REVERSE_PORTAL, p.getX(), p.getY() + 1.0, p.getZ(), 4, 0.5, 0.9, 0.5, 0.05);
+                l.sendParticles(ParticleTypes.END_ROD, p.getX(), p.getY() + 0.1, p.getZ(), 1, 0.5, 0.05, 0.5, 0.01);
+            } else {
+                l.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, p.getX(), p.getY() + 0.1, p.getZ(), 3, 0.5, 0.05, 0.5, 0.02);
+                l.sendParticles(ParticleTypes.LARGE_SMOKE, p.getX(), p.getY() + 1.0, p.getZ(), 2, 0.5, 0.8, 0.5, 0.01);
+            }
+        }
+        p.fallDistance = 0;
         if (t % 20 == 0) {
             ReaperEvents.setSouls(p, ReaperEvents.souls(p) + 10); // 10 souls per second
-            if (Math.abs(p.getMaxHealth() - 60.0F) > 0.01F) applyHealth(p);
+            if (Math.abs(p.getMaxHealth() - targetHp(d)) > 0.01F) applyHealth(p, d);
             ReaperEvents.sync(p);
         }
+        if (t % 40 == 0) giveWeapon(p, d);
         if (t % 5 == 0) {
             d.hist.addLast(new Snap(p.level().dimension(), p.getX(), p.getY(), p.getZ(), p.getYRot(), p.getXRot(), p.getHealth()));
             while (d.hist.size() > 20) d.hist.removeFirst();
             broadcast(p, d);
         }
-        if (d.dragon) {
-            p.getAbilities().mayfly = true;
-            p.onUpdateAbilities();
-            p.fallDistance = 0;
-            if (now >= d.dragonEnd) UltSkills.endDragon(p, d, "You return to the human form");
+        if (flies(d)) {
+            if (!p.getAbilities().mayfly) { p.getAbilities().mayfly = true; p.onUpdateAbilities(); }
+            if (d.dragon && now >= d.dragonEnd) UltSkills.endDragon(p, d, "You return to the human form");
         }
-        if (d.end - now == 200) ReaperEvents.say(p, "The awakening ends in 10 s");
     }
 
     @SubscribeEvent
     public static void death(LivingDeathEvent e) {
-        if (e.getEntity() instanceof ServerPlayer p) end(p, null);
+        if (e.getEntity() instanceof ServerPlayer p) end(p, null, false); // the awakening itself survives death
+    }
+
+    @SubscribeEvent
+    public static void respawn(PlayerEvent.PlayerRespawnEvent e) {
+        if (e.getEntity() instanceof ServerPlayer p) restore(p);
     }
 
     @SubscribeEvent
     public static void logout(PlayerEvent.PlayerLoggedOutEvent e) {
-        if (e.getEntity() instanceof ServerPlayer p) end(p, null);
+        if (e.getEntity() instanceof ServerPlayer p) end(p, null, false);
     }
 
     @SubscribeEvent
     public static void login(PlayerEvent.PlayerLoggedInEvent e) {
         if (!(e.getEntity() instanceof ServerPlayer joined) || joined.getServer() == null) return;
+        restore(joined);
         for (ServerPlayer o : joined.getServer().getPlayerList().getPlayers()) {
             Data d = DATA.get(o.getUUID());
             if (d != null) ReaperMod.CHANNEL.send(PacketDistributor.PLAYER.with(() -> joined), new ReaperMod.UBroadcast(o.getUUID(), flags(o, d)));
@@ -247,13 +321,13 @@ public final class Ultimate {
 
     @SubscribeEvent
     public static void drops(LivingDropsEvent e) {
-        Item sword = ReaperItems.SWORD.get();
-        e.getDrops().removeIf(it -> it.getItem().is(sword));
+        Item w1 = ReaperItems.SWORD.get(), w2 = ReaperItems.VOID_SCYTHE.get();
+        e.getDrops().removeIf(it -> it.getItem().is(w1) || it.getItem().is(w2));
     }
 
     @SubscribeEvent
     public static void toss(ItemTossEvent e) {
-        if (!e.getEntity().getItem().is(ReaperItems.SWORD.get())) return;
+        if (!e.getEntity().getItem().is(ReaperItems.SWORD.get()) && !e.getEntity().getItem().is(ReaperItems.VOID_SCYTHE.get())) return;
         e.setCanceled(true);
         e.getPlayer().getInventory().add(e.getEntity().getItem().copy());
     }

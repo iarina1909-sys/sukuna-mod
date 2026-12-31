@@ -31,6 +31,7 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraftforge.common.util.ITeleporter;
 import net.minecraftforge.event.TickEvent;
+import net.minecraftforge.event.entity.living.LivingHurtEvent;
 import net.minecraftforge.event.entity.player.PlayerInteractEvent;
 import net.minecraftforge.event.level.BlockEvent;
 import net.minecraftforge.event.level.ExplosionEvent;
@@ -291,6 +292,43 @@ public final class UltSkills {
                 l.setDayTime(t - t % 24000 + (t % 24000 >= 1000 ? 24000 : 0) + 1000);
                 l.setWeatherParameters(12000, 0, false, false);
                 ReaperEvents.say(p, "Sunrise");
+            }
+            case 6 -> { // fortress
+                if (!ReaperEvents.spend(p, 250)) return;
+                BlockPos c = p.blockPosition();
+                List<BlockPos> placed = new ArrayList<>();
+                for (int dx = -5; dx <= 5; dx++)
+                    for (int dz = -5; dz <= 5; dz++)
+                        for (int dy = 0; dy <= 5; dy++) {
+                            boolean wall = Math.abs(dx) == 5 || Math.abs(dz) == 5 || dy == 5;
+                            if (!wall) continue;
+                            BlockPos pos = c.offset(dx, dy, dz);
+                            if (replaceable(l, pos)) { l.setBlock(pos, WALL_BLOCK, 3); placed.add(pos); }
+                        }
+                later(1200, () -> clear(l, placed));
+                l.playSound(null, p.blockPosition(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 1.0F, 0.4F);
+                ReaperEvents.say(p, "Creator Fortress (60 s)");
+            }
+            case 7 -> { // guards
+                if (!ReaperEvents.spend(p, 500)) return;
+                for (int i = 0; i < 3; i++) {
+                    net.minecraft.world.entity.animal.IronGolem g = EntityType.IRON_GOLEM.create(l);
+                    if (g == null) continue;
+                    double ang = i * Math.PI * 2 / 3;
+                    g.moveTo(p.getX() + Math.cos(ang) * 2.5, p.getY(), p.getZ() + Math.sin(ang) * 2.5, p.getYRot(), 0);
+                    g.setPlayerCreated(true);
+                    l.addFreshEntity(g);
+                    l.sendParticles(ParticleTypes.END_ROD, g.getX(), g.getY() + 1, g.getZ(), 15, 0.4, 0.8, 0.4, 0.05);
+                    later(1800, () -> { if (g.isAlive()) g.discard(); });
+                }
+                ReaperEvents.say(p, "Creator Guards: three golems for 90 s");
+            }
+            case 8 -> { // feast
+                if (!ReaperEvents.spend(p, 100)) return;
+                p.getFoodData().setFoodLevel(20);
+                p.getFoodData().setSaturation(20.0F);
+                p.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 200, 1));
+                ReaperEvents.say(p, "Creator Feast");
             }
             default -> { return; }
         }
@@ -607,6 +645,121 @@ public final class UltSkills {
             }
         }
         return false;
+    }
+
+    // ------------------------------------------------------------------ VOID SOVEREIGN skills
+    static void rift(ServerPlayer p, Ultimate.Data d) {
+        if (!Ultimate.ready(p, d, 12) || !ReaperEvents.spend(p, 800)) return;
+        Ultimate.cd(p, d, 12, 800);
+        ServerLevel l = p.serverLevel();
+        Vec3 eye = p.getEyePosition(), look = p.getLookAngle();
+        BlockHitResult r = l.clip(new ClipContext(eye, eye.add(look.scale(14)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
+        Vec3 c = r.getType() == HitResult.Type.MISS ? eye.add(look.scale(14)) : r.getLocation().subtract(look.scale(0.8));
+        int dur = Ultimate.slowT(p, 120);
+        int[] age = {0};
+        p.swing(InteractionHand.MAIN_HAND, true);
+        l.playSound(null, BlockPos.containing(c), SoundEvents.END_PORTAL_SPAWN, SoundSource.PLAYERS, 2.0F, 0.5F);
+        ReaperEvents.say(p, "Void Rift");
+        TASKS.add(() -> {
+            int a = age[0]++;
+            if (a >= dur) {
+                l.sendParticles(ParticleTypes.EXPLOSION_EMITTER, c.x, c.y, c.z, 3, 1.5, 1.5, 1.5, 0);
+                l.playSound(null, BlockPos.containing(c), SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 4.0F, 0.5F);
+                for (LivingEntity x : l.getEntitiesOfClass(LivingEntity.class, new AABB(c.x - 6, c.y - 6, c.z - 6, c.x + 6, c.y + 6, c.z + 6), y -> valid(p, y))) hit(p, x, 20.0F);
+                return true;
+            }
+            for (int i = 0; i < 14; i++) {
+                double ang = a * 0.3 + i * 0.45, rad = 0.8 + (i % 5) * 0.7;
+                l.sendParticles(new DustParticleOptions(new Vector3f(0.05F, 0.0F, 0.12F), 2.2F), c.x + Math.cos(ang) * rad, c.y + Math.sin(a * 0.2 + i) * 0.6, c.z + Math.sin(ang) * rad, 1, 0, 0, 0, 0);
+            }
+            l.sendParticles(ParticleTypes.REVERSE_PORTAL, c.x, c.y, c.z, 6, 0.4, 0.4, 0.4, 0.3);
+            for (LivingEntity x : l.getEntitiesOfClass(LivingEntity.class, new AABB(c.x - 12, c.y - 12, c.z - 12, c.x + 12, c.y + 12, c.z + 12), y -> valid(p, y))) {
+                Vec3 to = c.subtract(x.position().add(0, x.getBbHeight() / 2, 0));
+                if (to.length() > 0.6) { x.setDeltaMovement(x.getDeltaMovement().scale(0.6).add(to.normalize().scale(0.35))); x.hurtMarked = true; x.fallDistance = 0; }
+                if (a % 10 == 0 && to.length() < 3.5) hit(p, x, 4.0F);
+            }
+            return false;
+        });
+    }
+
+    static void shadowStep(ServerPlayer p, Ultimate.Data d) {
+        if (!Ultimate.ready(p, d, 13) || !ReaperEvents.spend(p, 300)) return;
+        Ultimate.cd(p, d, 13, 160);
+        ServerLevel l = p.serverLevel();
+        Vec3 eye = p.getEyePosition(), look = p.getLookAngle();
+        BlockHitResult r = l.clip(new ClipContext(eye, eye.add(look.scale(20)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
+        double dist = r.getType() == HitResult.Type.MISS ? 20 : Math.max(0, eye.distanceTo(r.getLocation()) - 1.0);
+        Vec3 from = p.position();
+        Vec3 dest = from.add(look.scale(dist));
+        while (dist > 0 && !l.noCollision(p, p.getBoundingBox().move(dest.subtract(from)))) { dist -= 1; dest = from.add(look.scale(dist)); }
+        Set<UUID> done = new HashSet<>();
+        for (double i = 0; i <= dist; i += 1.0) {
+            Vec3 pt = from.add(look.scale(i)).add(0, 1, 0);
+            l.sendParticles(ParticleTypes.REVERSE_PORTAL, pt.x, pt.y, pt.z, 6, 0.3, 0.6, 0.3, 0.1);
+            l.sendParticles(new DustParticleOptions(new Vector3f(0.1F, 0.0F, 0.2F), 2.0F), pt.x, pt.y, pt.z, 4, 0.3, 0.6, 0.3, 0);
+            for (LivingEntity x : l.getEntitiesOfClass(LivingEntity.class, new AABB(pt.x - 1.5, pt.y - 1.5, pt.z - 1.5, pt.x + 1.5, pt.y + 1.5, pt.z + 1.5), y -> valid(p, y)))
+                if (done.add(x.getUUID())) hit(p, x, 8.0F);
+        }
+        p.teleportTo(dest.x, dest.y, dest.z);
+        p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 20, 4, false, false));
+        l.playSound(null, p.blockPosition(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.5F, 0.5F);
+        ReaperEvents.say(p, "Shadow Step");
+    }
+
+    static void eclipse(ServerPlayer p, Ultimate.Data d) {
+        if (!Ultimate.ready(p, d, 14) || !ReaperEvents.spend(p, 1500)) return;
+        Ultimate.cd(p, d, 14, 1800);
+        ServerLevel l = p.serverLevel();
+        d.eclipseEnd = l.getGameTime() + 300;
+        l.playSound(null, p.blockPosition(), SoundEvents.WITHER_AMBIENT, SoundSource.PLAYERS, 3.0F, 0.4F);
+        ReaperEvents.say(p, "Eclipse: darkness falls (15 s)");
+        int[] age = {0};
+        TASKS.add(() -> {
+            int a = age[0]++;
+            if (a >= 300 || !p.isAlive() || p.level() != l) return true;
+            for (int i = 0; i < 12; i++)
+                l.sendParticles(ParticleTypes.SQUID_INK, p.getX() + (RND.nextDouble() - 0.5) * 24, p.getY() + RND.nextDouble() * 8, p.getZ() + (RND.nextDouble() - 0.5) * 24, 1, 0, -0.1, 0, 0.02);
+            if (a % 10 == 0) {
+                p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 30, 1, false, false));
+                for (LivingEntity x : l.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(20), y -> valid(p, y))) {
+                    x.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 30, 1));
+                    x.addEffect(x instanceof net.minecraft.world.entity.player.Player ? new MobEffectInstance(MobEffects.DARKNESS, 60, 0) : new MobEffectInstance(MobEffects.BLINDNESS, 40, 0));
+                }
+            }
+            return false;
+        });
+    }
+
+    /** During the Eclipse the Void Sovereign heals for 30 percent of the damage he deals. */
+    @SubscribeEvent
+    public static void lifesteal(LivingHurtEvent e) {
+        if (!(e.getSource().getEntity() instanceof ServerPlayer sp)) return;
+        Ultimate.Data d = Ultimate.data(sp);
+        if (d != null && d.eclipseEnd > sp.level().getGameTime()) sp.heal(e.getAmount() * 0.3F);
+    }
+
+    static void reaping(ServerPlayer p, Ultimate.Data d) {
+        if (!Ultimate.ready(p, d, 15) || !ReaperEvents.spend(p, 1000)) return;
+        Ultimate.cd(p, d, 15, 900);
+        ServerLevel l = p.serverLevel();
+        p.swing(InteractionHand.MAIN_HAND, true);
+        int kills = 0;
+        for (LivingEntity x : l.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(10), y -> valid(p, y) && y.distanceTo(p) <= 10)) {
+            boolean boss = x instanceof net.minecraft.world.entity.boss.enderdragon.EnderDragon || x instanceof net.minecraft.world.entity.boss.wither.WitherBoss;
+            boolean pl = x instanceof net.minecraft.world.entity.player.Player;
+            if (!boss && !pl && x.getHealth() < x.getMaxHealth() * 0.35F) { // execution
+                x.hurt(x.damageSources().genericKill(), Float.MAX_VALUE);
+                kills++;
+            } else hit(p, x, boss || pl ? Math.max(10.0F, x.getMaxHealth() * 0.3F) : 20.0F);
+        }
+        if (kills > 0) ReaperEvents.setSouls(p, ReaperEvents.souls(p) + 50 * kills);
+        for (int i = 0; i < 36; i++) {
+            double ang = i * Math.PI / 18;
+            l.sendParticles(ParticleTypes.SWEEP_ATTACK, p.getX() + Math.cos(ang) * 6, p.getY() + 1, p.getZ() + Math.sin(ang) * 6, 1, 0, 0, 0, 0);
+            l.sendParticles(ParticleTypes.SOUL, p.getX() + Math.cos(ang) * 3, p.getY() + 0.5, p.getZ() + Math.sin(ang) * 3, 2, 0.1, 0.3, 0.1, 0.05);
+        }
+        l.playSound(null, p.blockPosition(), SoundEvents.WITHER_BREAK_BLOCK, SoundSource.PLAYERS, 2.0F, 0.6F);
+        ReaperEvents.say(p, "Reaping Strike" + (kills > 0 ? ": " + kills + " executed (+" + 50 * kills + " souls)" : ""));
     }
 
     // ------------------------------------------------------------------ server tick

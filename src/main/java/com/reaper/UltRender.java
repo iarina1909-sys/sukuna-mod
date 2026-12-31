@@ -27,9 +27,12 @@ import org.joml.Matrix4f;
 /** Dark wings for the awakened Reaper and the full dragon model for Dragon Return (all drawn by hand, no model files). */
 public final class UltRender {
     static final ResourceLocation WINGS = new ResourceLocation("reaper", "textures/entity/wings.png");
+    static final ResourceLocation WINGS2 = new ResourceLocation("reaper", "textures/entity/wings_void.png");
+    static final ResourceLocation HALO = new ResourceLocation("reaper", "textures/entity/halo.png");
     static final ResourceLocation DRAGON = new ResourceLocation("reaper", "textures/entity/dragon.png");
     static final ResourceLocation EYE = new ResourceLocation("reaper", "textures/entity/dragon_eye.png");
     private static final int FULL_BRIGHT = 15728880;
+    private static int cr = 255, cg = 255, cb = 255; // vertex colour used for the halo
 
     // ------------------------------------------------------------------ geometry helpers
     private static void quad(VertexConsumer vc, PoseStack.Pose pose, Vec3 a, Vec3 b, Vec3 c, Vec3 d, int light, Vec3 hint) {
@@ -46,7 +49,7 @@ public final class UltRender {
     }
 
     private static void v(VertexConsumer vc, Matrix4f m, Matrix3f nm, Vec3 p, float u, float vv, Vec3 n, int light) {
-        vc.vertex(m, (float) p.x, (float) p.y, (float) p.z).color(255, 255, 255, 255).uv(u, vv)
+        vc.vertex(m, (float) p.x, (float) p.y, (float) p.z).color(cr, cg, cb, 255).uv(u, vv)
                 .overlayCoords(OverlayTexture.NO_OVERLAY).uv2(light).normal(nm, (float) n.x, (float) n.y, (float) n.z).endVertex();
     }
 
@@ -90,14 +93,41 @@ public final class UltRender {
         public void render(PoseStack ps, MultiBufferSource buf, int light, AbstractClientPlayer p, float ls, float lsa, float pt, float age, float yaw, float pitch) {
             int f = UltClient.flags(p.getUUID());
             if ((f & 1) == 0 || (f & 2) != 0 || p.isInvisible()) return;
-            VertexConsumer vc = buf.getBuffer(RenderType.entityCutoutNoCull(WINGS));
-            double flap = p.onGround() ? Math.sin(age * 0.08) * 0.08 : Math.sin(age * 0.35) * 0.5;
+            boolean void2 = (f & 8) != 0;
+            VertexConsumer vc = buf.getBuffer(RenderType.entityCutoutNoCull(void2 ? WINGS2 : WINGS));
+            boolean air = !p.onGround();
+            double flap = air ? Math.sin(age * 0.35) * 0.5 : Math.sin(age * 0.08) * 0.08;
             for (int side = -1; side <= 1; side += 2) {
-                ps.pushPose();
+                ps.pushPose(); // big upper wing
                 ps.translate(side * 0.13, 0.12, 0.16);
-                wing(vc, ps, light, side, flap, 1.35, -1);
+                wing(vc, ps, light, side, flap, 2.0, -1);
+                ps.popPose();
+                ps.pushPose(); // smaller lower wing
+                ps.translate(side * 0.1, 0.3, 0.17);
+                wing(vc, ps, light, side, flap * 0.7 - 0.5, 1.2, -1);
                 ps.popPose();
             }
+            // the halo of a god: a bright ring behind the head
+            VertexConsumer hv = buf.getBuffer(RenderType.entityCutoutNoCull(HALO));
+            if (void2) { cr = 90; cg = 230; cb = 255; } else { cr = 255; cg = 40; cb = 60; }
+            ps.pushPose();
+            ps.translate(0, -0.3, 0.3);
+            ps.mulPose(Axis.ZP.rotationDegrees(age * 1.5F));
+            PoseStack.Pose pose = ps.last();
+            for (int i = 0; i < 24; i++) {
+                double a0 = i * Math.PI / 12, a1 = (i + 1) * Math.PI / 12;
+                Vec3 o0 = new Vec3(Math.cos(a0) * 0.62, Math.sin(a0) * 0.62, 0), o1 = new Vec3(Math.cos(a1) * 0.62, Math.sin(a1) * 0.62, 0);
+                Vec3 i0 = new Vec3(Math.cos(a0) * 0.53, Math.sin(a0) * 0.53, 0), i1 = new Vec3(Math.cos(a1) * 0.53, Math.sin(a1) * 0.53, 0);
+                quad(hv, pose, o0, o1, i1, i0, FULL_BRIGHT, null);
+            }
+            for (int i = 0; i < 8; i++) { // rays between the ring and the head
+                double a0 = i * Math.PI / 4;
+                Vec3 d0 = new Vec3(Math.cos(a0), Math.sin(a0), 0);
+                Vec3 side = new Vec3(-d0.y, d0.x, 0).scale(0.035);
+                quad(hv, pose, d0.scale(0.66).add(side), d0.scale(0.66).subtract(side), d0.scale(0.86).subtract(side), d0.scale(0.86).add(side), FULL_BRIGHT, null);
+            }
+            ps.popPose();
+            cr = 255; cg = 255; cb = 255;
         }
     }
 

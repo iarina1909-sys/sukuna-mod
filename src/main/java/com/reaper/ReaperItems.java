@@ -43,7 +43,11 @@ public final class ReaperItems {
             () -> new SoulCraftingTableBlock(BlockBehaviour.Properties.copy(Blocks.CRAFTING_TABLE)));
     public static final RegistryObject<Item> SOUL_IRON = ITEMS.register("soul_iron_ingot", () -> new Item(new Item.Properties()));
     public static final RegistryObject<Item> SOUL_OF_REAPER = ITEMS.register("soul_of_the_reaper",
-            () -> new SoulOfTheReaperItem(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC).fireResistant()));
+            () -> new SoulOfTheReaperItem(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC).fireResistant(), 1));
+    public static final RegistryObject<Item> VOID_HEART = ITEMS.register("heart_of_the_void",
+            () -> new SoulOfTheReaperItem(new Item.Properties().stacksTo(1).rarity(Rarity.EPIC).fireResistant(), 2));
+    public static final RegistryObject<Item> VOID_SCYTHE = ITEMS.register("void_scythe",
+            () -> new VoidScythe(new Item.Properties().rarity(Rarity.EPIC).fireResistant()));
     public static final RegistryObject<Item> SWORD = ITEMS.register("seven_worlds_sword",
             () -> new SevenWorldsSword(new Item.Properties().rarity(Rarity.EPIC).fireResistant()));
     public static final RegistryObject<Item> TABLE_ITEM = ITEMS.register("soul_crafting_table",
@@ -67,8 +71,8 @@ public final class ReaperItems {
     public static final class Tabs {
         @SubscribeEvent
         public static void tab(BuildCreativeModeTabContentsEvent e) {
-            if (e.getTabKey() == CreativeModeTabs.COMBAT) { e.accept(SCYTHE); e.accept(SWORD); }
-            if (e.getTabKey() == CreativeModeTabs.INGREDIENTS) { e.accept(SOUL); e.accept(SOUL_IRON); e.accept(SOUL_OF_REAPER); }
+            if (e.getTabKey() == CreativeModeTabs.COMBAT) { e.accept(SCYTHE); e.accept(SWORD); e.accept(VOID_SCYTHE); }
+            if (e.getTabKey() == CreativeModeTabs.INGREDIENTS) { e.accept(SOUL); e.accept(SOUL_IRON); e.accept(SOUL_OF_REAPER); e.accept(VOID_HEART); }
             if (e.getTabKey() == CreativeModeTabs.FUNCTIONAL_BLOCKS) e.accept(TABLE_ITEM);
         }
     }

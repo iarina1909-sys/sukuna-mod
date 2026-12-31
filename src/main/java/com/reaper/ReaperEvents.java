@@ -67,6 +67,7 @@ public final class ReaperEvents {
         final int id;
         final double dist;
         final ArrayDeque<Vec3> hist = new ArrayDeque<>();
+        boolean hadGravity = true;
         Held(int id, double dist) { this.id = id; this.dist = dist; }
     }
 
@@ -132,7 +133,7 @@ public final class ReaperEvents {
         }
         // No Live: golems are hostile
         if (p.tickCount % 20 == 0 && !p.isCreative()) {
-            for (Mob m : l.getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(24), x -> x instanceof IronGolem || x instanceof SnowGolem))
+            for (Mob m : l.getEntitiesOfClass(Mob.class, p.getBoundingBox().inflate(24), x -> (x instanceof IronGolem g && !g.isPlayerCreated()) || x instanceof SnowGolem))
                 if (m.getTarget() == null) m.setTarget(p);
         }
         telekinesis(p, l);
@@ -158,6 +159,7 @@ public final class ReaperEvents {
             release(p);
             say(p, "Normal left click");
         } else {
+            if (souls(p) < 1) { p.sendSystemMessage(Component.literal("Telekinesis needs 1 soul (you have none). Kill something, or use /reaper souls <n> as an operator.")); return; }
             if (!spend(p, 1)) return;
             TELE.add(u);
             say(p, "Telekinesis: hold left click to grab, flick the camera and release to throw");
@@ -176,11 +178,15 @@ public final class ReaperEvents {
         double bd = Double.MAX_VALUE;
         for (LivingEntity t : p.level().getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(16),
                 x -> x != p && x.isAlive() && !x.isSpectator() && !(x instanceof EnderDragon) && !(x instanceof WitherBoss))) {
-            var hit = t.getBoundingBox().inflate(0.3).clip(eye, end);
+            var hit = t.getBoundingBox().inflate(0.7).clip(eye, end);
             if (hit.isPresent() && eye.distanceToSqr(hit.get()) < bd) { bd = eye.distanceToSqr(hit.get()); best = t; }
         }
         if (best == null) { say(p, "Nothing to grab"); return; }
-        HELD.put(u, new Held(best.getId(), Mth.clamp(best.getBoundingBox().getCenter().distanceTo(eye), 2.5, 12)));
+        Held held = new Held(best.getId(), Mth.clamp(best.getBoundingBox().getCenter().distanceTo(eye), 2.5, 12));
+        held.hadGravity = !best.isNoGravity();
+        best.setNoGravity(true); // it floats while you hold it
+        HELD.put(u, held);
+        say(p, "Holding " + best.getName().getString());
     }
 
     private static void telekinesis(ServerPlayer p, ServerLevel l) {
@@ -188,6 +194,7 @@ public final class ReaperEvents {
         Held h = HELD.get(u);
         if (h != null) {
             if (!(l.getEntity(h.id) instanceof LivingEntity t) || !t.isAlive() || t.distanceTo(p) > 48 || !TELE.contains(u)) {
+                if (h.hadGravity && l.getEntity(h.id) instanceof LivingEntity gone) gone.setNoGravity(false);
                 HELD.remove(u);
             } else {
                 Vec3 dest = p.getEyePosition().add(p.getLookAngle().scale(h.dist)).subtract(0, t.getBbHeight() / 2, 0);
@@ -208,6 +215,7 @@ public final class ReaperEvents {
     private static void release(ServerPlayer p) {
         Held h = HELD.remove(p.getUUID());
         if (h == null || !(p.serverLevel().getEntity(h.id) instanceof LivingEntity t) || !t.isAlive()) return;
+        if (h.hadGravity) t.setNoGravity(false);
         Vec3 v = Vec3.ZERO;
         if (h.hist.size() >= 4) v = h.hist.peekLast().subtract(h.hist.peekFirst()).scale(1.0 / (h.hist.size() - 1));
         if (v.length() > 0.45) { // a sharp camera flick: throw
@@ -311,6 +319,7 @@ public final class ReaperEvents {
     @SubscribeEvent
     public static void clone(PlayerEvent.Clone e) {
         e.getEntity().getPersistentData().putInt(SOULS, e.getOriginal().getPersistentData().getInt(SOULS));
+        e.getEntity().getPersistentData().putInt(Ultimate.TAG, e.getOriginal().getPersistentData().getInt(Ultimate.TAG));
         if (e.getOriginal().getPersistentData().contains("reaper_void", 9))
             e.getEntity().getPersistentData().put("reaper_void", e.getOriginal().getPersistentData().getList("reaper_void", 10).copy());
     }
@@ -322,7 +331,8 @@ public final class ReaperEvents {
         ACTIVE.remove(u);
         FORCED.remove(u);
         TELE.remove(u);
-        HELD.remove(u);
+        Held lh = HELD.remove(u);
+        if (lh != null && lh.hadGravity && e.getEntity().level() instanceof ServerLevel sl && sl.getEntity(lh.id) instanceof LivingEntity g2) g2.setNoGravity(false);
         KNOWN.remove(u);
         CD.remove(u);
     }

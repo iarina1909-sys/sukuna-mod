@@ -22,7 +22,7 @@ public class ReaperMod {
     public record Toggle() { }
     public record Hold(boolean down) { }
     public record UKey(int kind) { }
-    public record UState(boolean ult, int mode, int m1, boolean dragon, boolean inDomain, boolean dmgOn, int c0, int c1, int c2, int c3, int left) { }
+    public record UState(boolean ult, int form, int mode, int m1, boolean dragon, boolean inDomain, boolean dmgOn, int c0, int c1, int c2, int c3) { }
     public record UBroadcast(java.util.UUID id, int flags) { }
 
     public static final SimpleChannel CHANNEL = NetworkRegistry.newSimpleChannel(
@@ -77,10 +77,10 @@ public class ReaperMod {
                     if (p != null) Ultimate.key(p, m.kind());
                 }).add();
         CHANNEL.messageBuilder(UState.class, 9, NetworkDirection.PLAY_TO_CLIENT)
-                .encoder((m, b) -> { b.writeBoolean(m.ult()); b.writeVarInt(m.mode()); b.writeVarInt(m.m1()); b.writeBoolean(m.dragon()); b.writeBoolean(m.inDomain());
-                    b.writeBoolean(m.dmgOn()); b.writeVarInt(m.c0()); b.writeVarInt(m.c1()); b.writeVarInt(m.c2()); b.writeVarInt(m.c3()); b.writeVarInt(m.left()); })
-                .decoder(b -> new UState(b.readBoolean(), b.readVarInt(), b.readVarInt(), b.readBoolean(), b.readBoolean(), b.readBoolean(),
-                        b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readVarInt()))
+                .encoder((m, b) -> { b.writeBoolean(m.ult()); b.writeVarInt(m.form()); b.writeVarInt(m.mode()); b.writeVarInt(m.m1()); b.writeBoolean(m.dragon()); b.writeBoolean(m.inDomain());
+                    b.writeBoolean(m.dmgOn()); b.writeVarInt(m.c0()); b.writeVarInt(m.c1()); b.writeVarInt(m.c2()); b.writeVarInt(m.c3()); })
+                .decoder(b -> new UState(b.readBoolean(), b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readBoolean(), b.readBoolean(), b.readBoolean(),
+                        b.readVarInt(), b.readVarInt(), b.readVarInt(), b.readVarInt()))
                 .consumerMainThread((UState m, Supplier<NetworkEvent.Context> c) ->
                         DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> UltClient.accept(m)))
                 .add();

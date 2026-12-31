@@ -11,7 +11,10 @@ public final class CreatorMenu extends Screen {
             "2  Creator Tower: a tower that lifts you up 20 blocks (100 souls)",
             "3  Creator Shield: 10 extra hearts for 60 s (200 souls)",
             "4  Restore: full health and cures bad effects (300 souls)",
-            "5  Sunrise: morning and clear weather (400 souls)"};
+            "5  Sunrise: morning and clear weather (400 souls)",
+            "6  Creator Fortress: a shelter of blocks around you for 60 s (250 souls)",
+            "7  Creator Guards: three iron golems fight for you for 90 s (500 souls)",
+            "8  Creator Feast: full hunger and regeneration (100 souls)"};
 
     CreatorMenu() { super(Component.literal("Creator Menu")); }
 
@@ -19,7 +22,7 @@ public final class CreatorMenu extends Screen {
 
     @Override
     public boolean keyPressed(int key, int scan, int mods) {
-        int n = key >= 49 && key <= 53 ? key - 48 : key >= 321 && key <= 325 ? key - 320 : 0;
+        int n = key >= 49 && key <= 56 ? key - 48 : key >= 321 && key <= 328 ? key - 320 : 0;
         if (n > 0) {
             ReaperMod.CHANNEL.sendToServer(new ReaperMod.UKey(10 + n));
             onClose();
@@ -30,7 +33,7 @@ public final class CreatorMenu extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mx, int my, float partial) {
-        int w = 330, h = 18 + LINES.length * 12 + 8, x = width / 2 - w / 2, y = height / 2 - h - 20;
+        int w = 400, h = 18 + LINES.length * 12 + 8, x = width / 2 - w / 2, y = height / 2 - h - 20;
         g.fill(x - 2, y - 2, x + w + 2, y + h + 2, 0xFF000000);
         g.fill(x, y, x + w, y + h, 0xDD1A1030);
         g.drawCenteredString(font, "Creator Menu (Esc to close)", width / 2, y + 5, 0xC080FF);

@@ -20,12 +20,12 @@ import java.util.concurrent.ConcurrentHashMap;
 /** Client side of the ultimate form: keys, HUD and the layered hearts. */
 public final class UltClient {
     static boolean ult, dragon, inDomain, dmgOn = true;
-    static int mode, m1, left;
+    static int form = 1, mode, m1;
     static final int[] CD = new int[4];
     static final Map<UUID, Integer> FLAGS = new ConcurrentHashMap<>();
 
     static void accept(ReaperMod.UState s) {
-        ult = s.ult(); mode = s.mode(); m1 = s.m1(); dragon = s.dragon(); inDomain = s.inDomain(); dmgOn = s.dmgOn(); left = s.left();
+        ult = s.ult(); form = s.form(); mode = s.mode(); m1 = s.m1(); dragon = s.dragon(); inDomain = s.inDomain(); dmgOn = s.dmgOn();
         CD[0] = s.c0(); CD[1] = s.c1(); CD[2] = s.c2(); CD[3] = s.c3();
     }
 
@@ -60,7 +60,7 @@ public final class UltClient {
     }
 
     private static void primary(Minecraft mc, boolean shift) {
-        if (shift && mode == 0 && !dragon) mc.setScreen(new CreatorMenu());
+        if (shift && form == 1 && mode == 0 && !dragon) mc.setScreen(new CreatorMenu());
         else send(shift ? 1 : 0);
     }
 
@@ -70,7 +70,6 @@ public final class UltClient {
         public static void tick(TickEvent.ClientTickEvent e) {
             if (e.phase != TickEvent.Phase.END) return;
             for (int i = 0; i < 4; i++) if (CD[i] > 0) CD[i]--;
-            if (left > 0) left--;
         }
 
         /** Replaces the vanilla hearts: red, then orange, then yellow, so 30 hearts fit in one row. */
@@ -93,7 +92,7 @@ public final class UltClient {
         }
     }
 
-    private static final int[] LAYER = {0xFFE02828, 0xFFFF8A00, 0xFFFFD400};
+    private static final int[] LAYER = {0xFFE02828, 0xFFFF8A00, 0xFFFFD400, 0xFF40E0FF};
     private static final String[] MASK = {
             ".XX...XX.", "XXXX.XXXX", "XXXXXXXXX", "XXXXXXXXX", "XXXXXXXXX", ".XXXXXXX.", "..XXXXX..", "...XXX...", "....X...."};
 
@@ -120,7 +119,7 @@ public final class UltClient {
                 if (v > 0) heart(g, x, top, 0xFFE8C020, v == 1);
                 continue;
             }
-            for (int k = 0; k < 3; k++) {
+            for (int k = 0; k < 4; k++) {
                 int v = Math.max(0, Math.min(2, hp - 20 * k - 2 * i));
                 if (v > 0) heart(g, x, top, LAYER[k], v == 1);
             }
@@ -135,15 +134,19 @@ public final class UltClient {
         String pk = ReaperClient.keyName(ReaperClient.primary()), sk = ReaperClient.keyName(ReaperClient.secondary());
         String load = ReaperClient.keyName(mc.options.keyLoadHotbarActivator), save = ReaperClient.keyName(mc.options.keySaveHotbarActivator);
         int y = height - 44;
-        int secs = left / 20;
-        g.drawString(mc.font, "AWAKENED  " + secs / 60 + ":" + String.format("%02d", secs % 60) + (dragon ? "   DRAGON FORM" : ""), 8, y, 0xC080FF);
+        g.drawString(mc.font, (form == 2 ? "VOID SOVEREIGN" : "MONARCH OF DEATH") + (dragon ? "   DRAGON FORM" : ""), 8, y, form == 2 ? 0x60E0FF : 0xC080FF);
         if (dragon) {
             g.drawString(mc.font, "M1 claws  [" + pk + "] breath  Shift+[" + pk + "] tail  [" + sk + "] bite  Shift+[" + sk + "] human form", 8, y - 11, 0xFFFFFF);
             return;
         }
         String m1s = m1 == 1 ? "telekinesis" : m1 == 2 ? "dragon claws" : "normal";
         g.drawString(mc.font, "M1: " + m1s + "   Shift+[" + load + "] switches (free)", 8, y - 11, 0x7FFFE8);
-        if (mode == 0) {
+        if (form == 2) {
+            g.drawString(mc.font, "[" + pk + "] Void Rift (800)" + cd(CD[0]), 8, y - 22, CD[0] > 0 ? 0xFF8080 : 0x999999);
+            g.drawString(mc.font, "Shift+[" + pk + "] Shadow Step (300)" + cd(CD[1]), 8, y - 33, CD[1] > 0 ? 0xFF8080 : 0x999999);
+            g.drawString(mc.font, "[" + sk + "] Eclipse (1500)" + cd(CD[2]), 8, y - 44, CD[2] > 0 ? 0xFF8080 : 0x999999);
+            g.drawString(mc.font, "Shift+[" + sk + "] Reaping Strike (1000)" + cd(CD[3]), 8, y - 55, CD[3] > 0 ? 0xFF8080 : 0x999999);
+        } else if (mode == 0) {
             g.drawString(mc.font, "CREATOR   [" + save + "] switch mode", 8, y - 22, 0xFFD060);
             g.drawString(mc.font, "[" + pk + "] Creator Blocks (100)" + cd(CD[0]), 8, y - 33, CD[0] > 0 ? 0xFF8080 : 0x999999);
             g.drawString(mc.font, "Shift+[" + pk + "] Creator Menu" + cd(CD[1]), 8, y - 44, CD[1] > 0 ? 0xFF8080 : 0x999999);
