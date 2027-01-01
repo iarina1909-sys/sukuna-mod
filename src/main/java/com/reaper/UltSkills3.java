@@ -7,6 +7,7 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.BoneMealItem;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -284,6 +285,126 @@ public final class UltSkills3 {
                 l.sendParticles(ParticleTypes.REVERSE_PORTAL, h.getX() + 0.5, h.getY() + 0.5, h.getZ() + 0.5, 200, 3, 3, 3, 0.3);
                 l.playSound(null, h, SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 2.0F, 0.5F);
                 ReaperEvents.say(p, "Erased");
+            }
+        }
+        Ultimate.cd(p, d, 20, 100);
+        ReaperEvents.sync(p);
+    }
+
+    // ------------------------------------------------------------------ World Menu page 2
+    private static int groundY(ServerLevel l, int x, int z, int baseY) {
+        for (int y = baseY + 12; y >= baseY - 16; y--) {
+            BlockPos pos = new BlockPos(x, y, z);
+            BlockState s = l.getBlockState(pos);
+            if (s.isAir() || !s.getFluidState().isEmpty() || s.canBeReplaced() || s.is(net.minecraft.tags.BlockTags.LEAVES) || s.is(net.minecraft.tags.BlockTags.LOGS)) continue;
+            return y;
+        }
+        return Integer.MIN_VALUE;
+    }
+
+    private static void transmute(ServerPlayer p, int type) {
+        ServerLevel l = p.serverLevel();
+        BlockPos c = p.blockPosition();
+        for (int dx = -12; dx <= 12; dx++)
+            for (int dz = -12; dz <= 12; dz++) {
+                if (dx * dx + dz * dz > 144) continue;
+                int x = c.getX() + dx, z = c.getZ() + dz;
+                int gy = groundY(l, x, z, c.getY());
+                if (gy == Integer.MIN_VALUE) continue;
+                BlockPos top = new BlockPos(x, gy, z);
+                switch (type) {
+                    case 4 -> { force(l, top, Blocks.SAND.defaultBlockState()); force(l, top.below(), Blocks.SAND.defaultBlockState()); force(l, top.below(2), Blocks.SANDSTONE.defaultBlockState()); if (RND.nextInt(60) == 0) put(l, top.above(), Blocks.DEAD_BUSH.defaultBlockState()); }
+                    case 5 -> { force(l, top, Blocks.SNOW_BLOCK.defaultBlockState()); force(l, top.below(), Blocks.DIRT.defaultBlockState()); }
+                    case 6 -> {
+                        force(l, top, RND.nextInt(12) == 0 ? Blocks.MAGMA_BLOCK.defaultBlockState() : Blocks.NETHERRACK.defaultBlockState());
+                        force(l, top.below(), Blocks.NETHERRACK.defaultBlockState());
+                        force(l, top.below(2), Blocks.NETHERRACK.defaultBlockState());
+                        if (RND.nextInt(25) == 0) put(l, top.above(), Blocks.FIRE.defaultBlockState());
+                    }
+                    default -> { force(l, top, Blocks.GRASS_BLOCK.defaultBlockState()); force(l, top.below(), Blocks.DIRT.defaultBlockState()); force(l, top.below(2), Blocks.DIRT.defaultBlockState()); if (RND.nextInt(6) == 0) put(l, top.above(), Blocks.GRASS.defaultBlockState()); else if (RND.nextInt(40) == 0) put(l, top.above(), Blocks.POPPY.defaultBlockState()); }
+                }
+            }
+        l.sendParticles(type == 6 ? ParticleTypes.LAVA : type == 5 ? ParticleTypes.SNOWFLAKE : ParticleTypes.CLOUD, c.getX() + 0.5, c.getY() + 1, c.getZ() + 0.5, 300, 10, 1, 10, 0.1);
+    }
+
+    static void worldMenu2(ServerPlayer p, Ultimate.Data d, int n) {
+        if (n < 1 || n > 8 || !Ultimate.ready(p, d, 20)) return;
+        ServerLevel l = p.serverLevel();
+        BlockPos c = p.blockPosition();
+        Vec3 f = UltSkills.flat(p);
+        switch (n) {
+            case 1 -> {
+                if (!ReaperEvents.spend(p, 700)) return;
+                BlockPos o = BlockPos.containing(p.position().add(f.scale(15)));
+                for (int dx = -14; dx <= 14; dx++)
+                    for (int dz = -14; dz <= 14; dz++) {
+                        double dd = Math.sqrt(dx * dx + dz * dz);
+                        if (dd > 14) continue;
+                        int h = (int) (16 * (1 - dd / 14)) + RND.nextInt(2);
+                        for (int y = 0; y < h; y++)
+                            put(l, o.offset(dx, y, dz), y == h - 1 ? (h >= 11 ? Blocks.SNOW_BLOCK : Blocks.GRASS_BLOCK).defaultBlockState() : Blocks.STONE.defaultBlockState());
+                    }
+                l.playSound(null, o, SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 3.0F, 0.5F);
+                l.sendParticles(ParticleTypes.CLOUD, o.getX() + 0.5, o.getY() + 2, o.getZ() + 0.5, 300, 8, 3, 8, 0.1);
+                ReaperEvents.say(p, "A mountain rises");
+            }
+            case 2 -> {
+                if (!ReaperEvents.spend(p, 500)) return;
+                Blocks.class.getName();
+                net.minecraft.world.level.block.Block[] saps = {Blocks.OAK_SAPLING, Blocks.BIRCH_SAPLING, Blocks.SPRUCE_SAPLING};
+                for (int i = 0; i < 18; i++) {
+                    int x = c.getX() + RND.nextInt(21) - 10, z = c.getZ() + RND.nextInt(21) - 10;
+                    int gy = groundY(l, x, z, c.getY());
+                    if (gy == Integer.MIN_VALUE) continue;
+                    BlockPos g = new BlockPos(x, gy, z), s = g.above();
+                    if (!l.getBlockState(g).is(net.minecraft.tags.BlockTags.DIRT) || !UltSkills.replaceable(l, s)) continue;
+                    l.setBlock(s, saps[RND.nextInt(3)].defaultBlockState(), 2);
+                    for (int k = 0; k < 8; k++) BoneMealItem.applyBonemeal(new ItemStack(Items.BONE_MEAL), l, s, p);
+                }
+                for (int i = 0; i < 60; i++) BoneMealItem.applyBonemeal(new ItemStack(Items.BONE_MEAL), l, c.offset(RND.nextInt(21) - 10, RND.nextInt(5) - 2, RND.nextInt(21) - 10), p);
+                l.sendParticles(ParticleTypes.HAPPY_VILLAGER, c.getX() + 0.5, c.getY() + 1, c.getZ() + 0.5, 200, 9, 2, 9, 0.1);
+                ReaperEvents.say(p, "A forest grows");
+            }
+            case 3 -> {
+                if (!ReaperEvents.spend(p, 600)) return;
+                l.playSound(null, c, SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 4.0F, 0.4F);
+                for (LivingEntity x : l.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(15), y -> UltSkills.valid(p, y))) {
+                    UltSkills.hit(p, x, 15.0F);
+                    x.addEffect(new net.minecraft.world.effect.MobEffectInstance(net.minecraft.world.effect.MobEffects.MOVEMENT_SLOWDOWN, 80, 2));
+                    x.setDeltaMovement(0, 0.7, 0);
+                    x.hurtMarked = true;
+                }
+                for (int i = 0; i < 90; i++) {
+                    double ang = i * Math.PI / 45;
+                    for (int r = 2; r <= 15; r += 3) l.sendParticles(new net.minecraft.core.particles.BlockParticleOption(ParticleTypes.BLOCK, Blocks.DIRT.defaultBlockState()), p.getX() + Math.cos(ang) * r, p.getY() + 0.3, p.getZ() + Math.sin(ang) * r, 3, 0.2, 0.3, 0.2, 0.2);
+                }
+                ReaperEvents.say(p, "Earthquake");
+            }
+            case 4, 5, 6, 7 -> {
+                if (!ReaperEvents.spend(p, 400)) return;
+                transmute(p, n);
+                ReaperEvents.say(p, n == 4 ? "The land turns to desert" : n == 5 ? "The land freezes" : n == 6 ? "The land turns to hell" : "The land turns green");
+            }
+            default -> {
+                BlockPos h = target(p, 60);
+                BlockPos t = h != null ? h : BlockPos.containing(p.position().add(f.scale(25)));
+                if (!ReaperEvents.spend(p, 1000)) return;
+                ReaperEvents.say(p, "Meteor");
+                for (int y = 40; y >= 0; y -= 2) l.sendParticles(ParticleTypes.FLAME, t.getX() + 0.5 + y * 0.3, t.getY() + y, t.getZ() + 0.5, 6, 0.4, 0.4, 0.4, 0.02);
+                l.playSound(null, p.blockPosition(), SoundEvents.ENDER_DRAGON_GROWL, SoundSource.PLAYERS, 3.0F, 0.5F);
+                UltSkills.later(25, () -> {
+                    for (int dx = -5; dx <= 5; dx++) for (int dy = -5; dy <= 5; dy++) for (int dz = -5; dz <= 5; dz++) {
+                        double dd = dx * dx + dy * dy + dz * dz;
+                        if (dd <= 25) force(l, t.offset(dx, dy, dz), AIR);
+                        else if (dd <= 36 && dy <= 0) force(l, t.offset(dx, dy, dz), RND.nextInt(3) == 0 ? Blocks.MAGMA_BLOCK.defaultBlockState() : Blocks.OBSIDIAN.defaultBlockState());
+                    }
+                    l.sendParticles(ParticleTypes.EXPLOSION_EMITTER, t.getX() + 0.5, t.getY() + 1, t.getZ() + 0.5, 6, 3, 1, 3, 0);
+                    l.playSound(null, t, SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 5.0F, 0.5F);
+                    for (LivingEntity x : l.getEntitiesOfClass(LivingEntity.class, new net.minecraft.world.phys.AABB(t).inflate(9), y -> UltSkills.valid(p, y))) {
+                        UltSkills.hit(p, x, 40.0F);
+                        x.setSecondsOnFire(8);
+                    }
+                });
             }
         }
         Ultimate.cd(p, d, 20, 100);

@@ -210,7 +210,14 @@ public final class Ultimate {
             case 7 -> { UltSkills.claw(p, d); return; }
             default -> { }
         }
-        if (kind >= 50 && kind <= 58) { if (d.form == 2 && d.mode == 1 && !d.dragon) UltSkills3.worldMenu(p, d, kind - 50); return; }
+        if (kind >= 50 && kind <= 78) {
+            if (d.form != 2 || d.dragon) return;
+            if (kind <= 58) { if (d.mode == 1) UltSkills3.worldMenu(p, d, kind - 50); }
+            else if (kind >= 61 && kind <= 68) { if (d.mode == 1) UltSkills3.worldMenu2(p, d, kind - 60); }
+            else if (kind >= 71) sovereign(p, d, kind - 70);
+            ReaperEvents.sync(p);
+            return;
+        }
         if (kind >= 10 && kind <= 45) { if (d.form == 1 && d.mode == 0 && !d.dragon) UltSkills.menu(p, d, kind - 10); return; }
         if (d.form == 2) {
             if (d.mode == 0) {
@@ -250,6 +257,18 @@ public final class Ultimate {
             }
         }
         ReaperEvents.sync(p);
+    }
+
+    /** Void Sovereign: Domain Expansion and Soul Prison puppets, available in both modes (middle mouse menu). */
+    private static void sovereign(ServerPlayer p, Data d, int n) {
+        switch (n) {
+            case 1 -> UltSkills.domain(p, d);
+            case 2 -> { d.dmgOn = !d.dmgOn; ReaperEvents.say(p, "Domain damage: " + (d.dmgOn ? "ON" : "OFF")); }
+            case 3 -> SoulPrison.primary(p);
+            case 4, 5, 6, 7 -> SoulPrison.command(p, n - 3);
+            case 8 -> SoulPrison.command(p, 5);
+            default -> { }
+        }
     }
 
     /** M1: telekinesis -> dragon claws -> normal, 1 s cooldown, free. */
@@ -334,7 +353,7 @@ public final class Ultimate {
             for (var m : bad) p.removeEffect(m);
         }
         if (t % 20 == 0) {
-            ReaperEvents.setSouls(p, ReaperEvents.souls(p) + 10); // 10 souls per second
+            ReaperEvents.setSouls(p, ReaperEvents.souls(p) + (d.form == 2 ? 500 : 10)); // 10 souls per second (500 in the Void Sovereign form)
             if (Math.abs(p.getMaxHealth() - targetHp(d)) > 0.01F) applyHealth(p, d);
             ReaperEvents.sync(p);
         }

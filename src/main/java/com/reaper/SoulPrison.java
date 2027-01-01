@@ -118,7 +118,7 @@ public final class SoulPrison {
 
     // ------------------------------------------------------------------ capture and the mini-game
     static void primary(ServerPlayer p) {
-        if (Ultimate.active(p)) return; // puppet skills do not exist in the awakened form
+        if (Ultimate.active(p) && Ultimate.data(p).form != 2) return; // puppet skills exist in the Void Sovereign form only
         UUID u = p.getUUID();
         if (!ReaperEvents.ACTIVE.contains(u) || !p.isAlive()) return;
         long now = p.level().getGameTime();
@@ -273,7 +273,7 @@ public final class SoulPrison {
 
     // ------------------------------------------------------------------ commands (the menu)
     static void command(ServerPlayer p, int n) {
-        if (Ultimate.active(p)) return;
+        if (Ultimate.active(p) && Ultimate.data(p).form != 2) return;
         UUID u = p.getUUID();
         if (!ReaperEvents.ACTIVE.contains(u) || !p.isAlive()) return;
         if (count(p) == 0 && voided(p) == 0) { ReaperEvents.say(p, "You have no puppets"); return; }

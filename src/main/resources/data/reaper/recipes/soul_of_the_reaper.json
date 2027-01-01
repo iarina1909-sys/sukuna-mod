@@ -15,7 +15,7 @@
   "IE G EKOIIIOKE G EI",
   "IRLGLROKRGRKORLGLRI",
   " I G OR KBK RO G  I",
-  "  IGO LK N KL OGI  ",
+  "  IGO LK N KL OG I ",
   "  IOGGGGGWGGGGGOI  ",
   "   I  LK N KL  I   ",
   "    I R KGK R I    ",
@@ -41,9 +41,24 @@
    "item": "minecraft:netherite_ingot"
   },
   "R": {
-   "type": "forge:nbt",
-   "item": "minecraft:potion",
-   "nbt": "{Potion:\"minecraft:regeneration\"}"
+   "type": "forge:compound",
+   "ingredients": [
+    {
+     "type": "forge:nbt",
+     "item": "minecraft:potion",
+     "nbt": "{Potion:\"minecraft:regeneration\"}"
+    },
+    {
+     "type": "forge:nbt",
+     "item": "minecraft:potion",
+     "nbt": "{Potion:\"minecraft:long_regeneration\"}"
+    },
+    {
+     "type": "forge:nbt",
+     "item": "minecraft:potion",
+     "nbt": "{Potion:\"minecraft:strong_regeneration\"}"
+    }
+   ]
   },
   "L": {
    "item": "minecraft:leather"

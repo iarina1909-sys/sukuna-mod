@@ -54,7 +54,7 @@ public final class UltClient {
         Minecraft mc = Minecraft.getInstance();
         boolean shift = Screen.hasShiftDown();
         if (button == 2) { // middle button: World Menu (WORLD mode) or domain damage on/off
-            if (ult && form == 2 && mode == 1 && !dragon) mc.setScreen(new WorldMenu()); else send(4);
+            if (ult && form == 2 && !dragon) mc.setScreen(new WorldMenu()); else send(4);
             return;
         }
         KeyMapping pr = ReaperClient.primary(), se = ReaperClient.secondary();
@@ -63,6 +63,7 @@ public final class UltClient {
     }
 
     private static void primary(Minecraft mc, boolean shift) {
+        if (ReaperClient.miniOn) { ReaperMod.CHANNEL.sendToServer(new ReaperMod.Prison()); return; } // the capture mini-game
         if (shift && form == 1 && mode == 0 && !dragon) mc.setScreen(new CreatorMenu());
         else send(shift ? 1 : 0);
     }
@@ -145,7 +146,7 @@ public final class UltClient {
         String m1s = m1 == 1 ? "telekinesis" : m1 == 2 ? "dragon claws" : "normal";
         g.drawString(mc.font, "M1: " + m1s + "   Shift+[" + load + "] switches (free)", 8, y - 11, 0x7FFFE8);
         if (form == 2 && mode == 0) {
-            g.drawString(mc.font, "VOID   [" + save + "] switch mode", 8, y - 22, 0x60E0FF);
+            g.drawString(mc.font, "VOID   [" + save + "] switch mode   Middle mouse: Domain and puppets", 8, y - 22, 0x60E0FF);
             g.drawString(mc.font, "[" + pk + "] Void Rift (800)" + cd(CD[0]), 8, y - 33, CD[0] > 0 ? 0xFF8080 : 0x999999);
             g.drawString(mc.font, "Shift+[" + pk + "] Shadow Step (300)" + cd(CD[1]), 8, y - 44, CD[1] > 0 ? 0xFF8080 : 0x999999);
             g.drawString(mc.font, "[" + sk + "] Eclipse (1500)" + cd(CD[2]), 8, y - 55, CD[2] > 0 ? 0xFF8080 : 0x999999);
@@ -156,7 +157,7 @@ public final class UltClient {
             g.drawString(mc.font, "Shift+[" + pk + "] Realm Slice (900)" + cd(CD[1]), 8, y - 44, CD[1] > 0 ? 0xFF8080 : 0x999999);
             g.drawString(mc.font, "[" + sk + "] Cataclysm (1500)" + cd(CD[2]), 8, y - 55, CD[2] > 0 ? 0xFF8080 : 0x999999);
             g.drawString(mc.font, "Shift+[" + sk + "] World Reset (1500)" + cd(CD[3]), 8, y - 66, CD[3] > 0 ? 0xFF8080 : 0x999999);
-            g.drawString(mc.font, "Middle mouse: World Menu (weather, time, terrain)", 8, y - 77, 0x70FF90);
+            g.drawString(mc.font, "Middle mouse: World Menu (3 pages: world, domain, puppets)", 8, y - 77, 0x70FF90);
         } else if (mode == 0) {
             g.drawString(mc.font, "CREATOR   [" + save + "] switch mode", 8, y - 22, 0xFFD060);
             g.drawString(mc.font, "[" + pk + "] Creator Blocks (100)" + cd(CD[0]), 8, y - 33, CD[0] > 0 ? 0xFF8080 : 0x999999);
