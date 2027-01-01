@@ -53,7 +53,10 @@ public final class UltClient {
     static void mouse(int button) {
         Minecraft mc = Minecraft.getInstance();
         boolean shift = Screen.hasShiftDown();
-        if (button == 2) { send(4); return; } // middle button: domain damage on/off
+        if (button == 2) { // middle button: World Menu (WORLD mode) or domain damage on/off
+            if (ult && form == 2 && mode == 1 && !dragon) mc.setScreen(new WorldMenu()); else send(4);
+            return;
+        }
         KeyMapping pr = ReaperClient.primary(), se = ReaperClient.secondary();
         if (pr != null && pr.matchesMouse(button)) primary(mc, shift);
         else if (se != null && se.matchesMouse(button)) send(shift ? 3 : 2);
@@ -153,10 +156,11 @@ public final class UltClient {
             g.drawString(mc.font, "Shift+[" + pk + "] Realm Slice (900)" + cd(CD[1]), 8, y - 44, CD[1] > 0 ? 0xFF8080 : 0x999999);
             g.drawString(mc.font, "[" + sk + "] Cataclysm (1500)" + cd(CD[2]), 8, y - 55, CD[2] > 0 ? 0xFF8080 : 0x999999);
             g.drawString(mc.font, "Shift+[" + sk + "] World Reset (1500)" + cd(CD[3]), 8, y - 66, CD[3] > 0 ? 0xFF8080 : 0x999999);
+            g.drawString(mc.font, "Middle mouse: World Menu (weather, time, terrain)", 8, y - 77, 0x70FF90);
         } else if (mode == 0) {
             g.drawString(mc.font, "CREATOR   [" + save + "] switch mode", 8, y - 22, 0xFFD060);
             g.drawString(mc.font, "[" + pk + "] Creator Blocks (100)" + cd(CD[0]), 8, y - 33, CD[0] > 0 ? 0xFF8080 : 0x999999);
-            g.drawString(mc.font, "Shift+[" + pk + "] Creator Menu (3 pages)" + cd(CD[1]), 8, y - 44, CD[1] > 0 ? 0xFF8080 : 0x999999);
+            g.drawString(mc.font, "Shift+[" + pk + "] Creator Menu (4 pages)" + cd(CD[1]), 8, y - 44, CD[1] > 0 ? 0xFF8080 : 0x999999);
             g.drawString(mc.font, "[" + sk + "] Creation Multiverse (600)" + cd(CD[2]), 8, y - 55, CD[2] > 0 ? 0xFF8080 : 0x999999);
             g.drawString(mc.font, "Shift+[" + sk + "] My Mistake (300)" + cd(CD[3]), 8, y - 66, CD[3] > 0 ? 0xFF8080 : 0x999999);
         } else {

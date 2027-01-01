@@ -210,7 +210,8 @@ public final class Ultimate {
             case 7 -> { UltSkills.claw(p, d); return; }
             default -> { }
         }
-        if (kind >= 10 && kind <= 30) { if (d.form == 1 && d.mode == 0 && !d.dragon) UltSkills.menu(p, d, kind - 10); return; }
+        if (kind >= 50 && kind <= 58) { if (d.form == 2 && d.mode == 1 && !d.dragon) UltSkills3.worldMenu(p, d, kind - 50); return; }
+        if (kind >= 10 && kind <= 45) { if (d.form == 1 && d.mode == 0 && !d.dragon) UltSkills.menu(p, d, kind - 10); return; }
         if (d.form == 2) {
             if (d.mode == 0) {
                 switch (kind) {

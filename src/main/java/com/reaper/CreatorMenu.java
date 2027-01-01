@@ -22,7 +22,14 @@ public final class CreatorMenu extends Screen {
             "1  Create Dome: a glass sanctuary around you for 40 s, Resistance III (500 souls)",
             "2  Create Colossus: a giant guardian with 150 hearts and 30 damage for 60 s (900 souls)",
             "3  Create Cage: encases the enemy you look at in obsidian for 15 s (400 souls)",
-            "4  Creator's Blessing: Strength II, Speed II, Regeneration for allies for 60 s (400 souls)"}};
+            "4  Creator's Blessing: Strength II, Speed II, Regeneration for allies for 60 s (400 souls)"}, {
+            "1  House: a 7x7 house with a door, windows and a roof, permanent (300 souls)",
+            "2  Castle: a 21x21 castle with four towers and a gate, permanent (800 souls)",
+            "3  Pyramid: a sandstone pyramid with a hidden chamber, permanent (500 souls)",
+            "4  Arena: a round stone arena with seats, permanent (600 souls)",
+            "5  Spiral Stairs: a stair tower 40 blocks high around you, permanent (200 souls)",
+            "6  Blueprint Copy: copies the 11x11x11 space above the block you look at (100 souls)",
+            "7  Blueprint Paste: builds the copy above the block you look at (300 souls)"}};
     private int page;
 
     CreatorMenu() { super(Component.literal("Creator Menu")); }
@@ -47,7 +54,7 @@ public final class CreatorMenu extends Screen {
         int w = 440, h = 34 + lines.length * 12 + 8, x = width / 2 - w / 2, y = height / 2 - h - 20;
         g.fill(x - 2, y - 2, x + w + 2, y + h + 2, 0xFFFFD060);
         g.fill(x, y, x + w, y + h, 0xEE1A1030);
-        g.drawCenteredString(font, "CREATOR MENU  -  page " + (page + 1) + "/3   [9] next page   (Esc to close)", width / 2, y + 5, 0xFFD060);
+        g.drawCenteredString(font, "CREATOR MENU  -  page " + (page + 1) + "/4   [9] next page   (Esc to close)", width / 2, y + 5, 0xFFD060);
         for (int i = 0; i < lines.length; i++) g.drawString(font, lines[i], x + 10, y + 22 + i * 12, 0xFFFFFF);
     }
 }

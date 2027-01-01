@@ -360,6 +360,9 @@ public final class UltSkills {
                 UltSkills2.cage(p, true);
             }
             case 20 -> { if (!ReaperEvents.spend(p, 400)) return; UltSkills2.blessing(p); }
+            case 25, 26, 27, 28, 29 -> { if (!UltSkills3.structure(p, n - 24)) return; }
+            case 30 -> { if (!UltSkills3.copy(p)) return; }
+            case 31 -> { if (!UltSkills3.paste(p)) return; }
             default -> { return; }
         }
         Ultimate.cd(p, d, 1, n > 8 ? 200 : 100);
