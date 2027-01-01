@@ -43,235 +43,6 @@ import java.util.Random;
 /** Shadow Monarch mode of the Void Sovereign and the second page of the Creator Menu. */
 @Mod.EventBusSubscriber(modid = "reaper")
 public final class UltSkills2 {
-    static final String SHADOW = "reaper_shadow";
-    private static final Random RND = new Random();
-    private static final List<Mob> SHADOWS = new ArrayList<>();
-
-    private record Dead(ResourceKey<Level> dim, EntityType<?> type, Vec3 pos, long time) { }
-    private static final List<Dead> DEAD = new ArrayList<>();
-
-    static boolean isShadow(Entity e) { return e.getPersistentData().contains(SHADOW); }
-
-    private static boolean boss(Entity x) {
-        return x instanceof net.minecraft.world.entity.boss.enderdragon.EnderDragon || x instanceof net.minecraft.world.entity.boss.wither.WitherBoss;
-    }
-
-    // ------------------------------------------------------------------ shadows
-    private static boolean spawnShadow(ServerPlayer p, ServerLevel l, EntityType<?> type, Vec3 at) {
-        Entity en = type.create(l);
-        Mob m = en instanceof Mob mm && mm.getAttribute(Attributes.ATTACK_DAMAGE) != null && !boss(en) ? mm : null;
-        if (m == null) {
-            Entity w = EntityType.WITHER_SKELETON.create(l);
-            if (!(w instanceof Mob wm)) return false;
-            m = wm;
-        }
-        final Mob mob = m;
-        mob.moveTo(at.x, at.y, at.z, p.getYRot(), 0);
-        mob.finalizeSpawn(l, l.getCurrentDifficultyAt(mob.blockPosition()), MobSpawnType.COMMAND, null, null);
-        AttributeInstance hp = mob.getAttribute(Attributes.MAX_HEALTH);
-        if (hp != null) hp.setBaseValue(60.0);
-        mob.setHealth(60.0F);
-        AttributeInstance dm = mob.getAttribute(Attributes.ATTACK_DAMAGE);
-        if (dm != null) dm.setBaseValue(Math.max(10.0, dm.getBaseValue()));
-        mob.getPersistentData().putString(SHADOW, p.getUUID().toString());
-        mob.targetSelector.getAvailableGoals().clear();
-        mob.setPersistenceRequired();
-        mob.setGlowingTag(true);
-        mob.setCustomName(net.minecraft.network.chat.Component.literal("Shadow"));
-        mob.addEffect(new MobEffectInstance(MobEffects.FIRE_RESISTANCE, 20 * 70, 0, false, false));
-        l.addFreshEntity(mob);
-        SHADOWS.add(mob);
-        l.sendParticles(ParticleTypes.SQUID_INK, at.x, at.y + 1, at.z, 25, 0.4, 0.8, 0.4, 0.05);
-        l.sendParticles(ParticleTypes.REVERSE_PORTAL, at.x, at.y + 1, at.z, 25, 0.4, 0.8, 0.4, 0.2);
-        int[] age = {0};
-        UltSkills.TASKS.add(() -> {
-            int a = age[0]++;
-            if (!mob.isAlive() || mob.level() != l) { SHADOWS.remove(mob); return true; }
-            if (a >= 1200) { // the shadow fades after 60 s
-                l.sendParticles(ParticleTypes.SQUID_INK, mob.getX(), mob.getY() + 1, mob.getZ(), 20, 0.3, 0.6, 0.3, 0.05);
-                mob.discard();
-                SHADOWS.remove(mob);
-                return true;
-            }
-            if (a % 10 != 0) return false;
-            ServerPlayer owner = l.getServer() == null ? null : l.getServer().getPlayerList().getPlayer(p.getUUID());
-            if (owner == null || !owner.isAlive()) return false;
-            if (owner.level() != l) { mob.discard(); SHADOWS.remove(mob); return true; }
-            if (mob.distanceToSqr(owner) > 24 * 24) {
-                mob.moveTo(owner.getX() + RND.nextDouble() * 2 - 1, owner.getY(), owner.getZ() + RND.nextDouble() * 2 - 1);
-                mob.getNavigation().stop();
-                mob.setTarget(null);
-                return false;
-            }
-            LivingEntity tgt = owner.getLastHurtMob();
-            if (tgt == null || !UltSkills.valid(owner, tgt) || tgt.distanceToSqr(mob) > 32 * 32) tgt = owner.getLastHurtByMob();
-            if (tgt == null || !UltSkills.valid(owner, tgt) || tgt.distanceToSqr(mob) > 32 * 32) {
-                LivingEntity best = null;
-                double bd = Double.MAX_VALUE;
-                for (LivingEntity x : l.getEntitiesOfClass(LivingEntity.class, mob.getBoundingBox().inflate(16), y -> y instanceof Enemy && UltSkills.valid(owner, y))) {
-                    double dd = x.distanceToSqr(mob);
-                    if (dd < bd) { bd = dd; best = x; }
-                }
-                tgt = best;
-            }
-            mob.setTarget(tgt);
-            return false;
-        });
-        return true;
-    }
-
-    @SubscribeEvent
-    public static void drops(LivingDropsEvent e) { if (isShadow(e.getEntity())) e.setCanceled(true); }
-
-    @SubscribeEvent
-    public static void xp(LivingExperienceDropEvent e) { if (isShadow(e.getEntity())) e.setCanceled(true); }
-
-    @SubscribeEvent
-    public static void died(LivingDeathEvent e) {
-        LivingEntity x = e.getEntity();
-        if (x.level().isClientSide || !(x instanceof Mob) || isShadow(x) || boss(x)) return;
-        long now = x.level().getGameTime();
-        DEAD.add(new Dead(x.level().dimension(), x.getType(), x.position(), now));
-        DEAD.removeIf(dd -> now - dd.time() > 300);
-        while (DEAD.size() > 60) DEAD.remove(0);
-    }
-
-    // ------------------------------------------------------------------ Shadow Monarch skills
-    /** Primary: Shadow Army. */
-    static void army(ServerPlayer p, Ultimate.Data d) {
-        if (!Ultimate.ready(p, d, 16)) return;
-        SHADOWS.removeIf(m -> !m.isAlive());
-        String id = p.getUUID().toString();
-        int owned = 0;
-        for (Mob m : SHADOWS) if (id.equals(m.getPersistentData().getString(SHADOW))) owned++;
-        int n = Math.min(5, 12 - owned);
-        if (n <= 0) { ReaperEvents.say(p, "The shadow army is full (12)"); return; }
-        if (!ReaperEvents.spend(p, 500)) return;
-        Ultimate.cd(p, d, 16, 400);
-        ServerLevel l = p.serverLevel();
-        p.swing(net.minecraft.world.InteractionHand.MAIN_HAND, true);
-        for (int i = 0; i < n; i++) {
-            double ang = i * Math.PI * 2 / n;
-            spawnShadow(p, l, i == 4 ? EntityType.IRON_GOLEM : EntityType.WITHER_SKELETON, p.position().add(Math.cos(ang) * 2.8, 0, Math.sin(ang) * 2.8));
-        }
-        l.playSound(null, p.blockPosition(), SoundEvents.WITHER_SPAWN, SoundSource.PLAYERS, 1.0F, 1.5F);
-        ReaperEvents.say(p, "Shadow Army: arise (60 s)");
-    }
-
-    /** Shift+Primary: Time Stop. */
-    static void timeStop(ServerPlayer p, Ultimate.Data d) {
-        if (!Ultimate.ready(p, d, 17) || !ReaperEvents.spend(p, 2000)) return;
-        Ultimate.cd(p, d, 17, 2400);
-        ServerLevel l = p.serverLevel();
-        l.playSound(null, p.blockPosition(), SoundEvents.BEACON_DEACTIVATE, SoundSource.PLAYERS, 3.0F, 0.5F);
-        l.playSound(null, p.blockPosition(), SoundEvents.END_PORTAL_SPAWN, SoundSource.PLAYERS, 2.0F, 2.0F);
-        ReaperEvents.say(p, "ZA WARUDO: time stops (5 s)");
-        List<Mob> aiMobs = new ArrayList<>();
-        Map<Projectile, Vec3> proj = new HashMap<>();
-        int[] age = {0};
-        UltSkills.TASKS.add(() -> {
-            int a = age[0]++;
-            boolean over = a >= 100 || !p.isAlive() || p.level() != l;
-            if (over) {
-                for (Mob m : aiMobs) if (m.isAlive()) m.setNoAi(false);
-                for (Map.Entry<Projectile, Vec3> en : proj.entrySet()) {
-                    Projectile pr = en.getKey();
-                    if (pr.isRemoved()) continue;
-                    pr.setNoGravity(false);
-                    pr.setDeltaMovement(en.getValue());
-                    pr.hurtMarked = true;
-                }
-                l.playSound(null, p.blockPosition(), SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 3.0F, 1.5F);
-                return true;
-            }
-            AABB box = p.getBoundingBox().inflate(30);
-            for (LivingEntity x : l.getEntitiesOfClass(LivingEntity.class, box, y -> UltSkills.valid(p, y))) {
-                if (x instanceof Mob m) {
-                    if (!m.isNoAi() && !aiMobs.contains(m)) { m.setNoAi(true); aiMobs.add(m); }
-                    m.setDeltaMovement(Vec3.ZERO);
-                } else if (x instanceof ServerPlayer) {
-                    x.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 6, 9, false, false));
-                    x.addEffect(new MobEffectInstance(MobEffects.JUMP, 6, 128, false, false));
-                }
-            }
-            for (Projectile pr : l.getEntitiesOfClass(Projectile.class, box, y -> true)) {
-                if (!proj.containsKey(pr)) { proj.put(pr, pr.getDeltaMovement()); pr.setNoGravity(true); }
-                pr.setDeltaMovement(Vec3.ZERO);
-                pr.hurtMarked = true;
-            }
-            p.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 10, 2, false, false));
-            if (a % 4 == 0)
-                for (int i = 0; i < 24; i++) {
-                    double ang = i * Math.PI / 12 + a * 0.05;
-                    l.sendParticles(new DustParticleOptions(new Vector3f(0.6F, 0.6F, 0.7F), 1.6F), p.getX() + Math.cos(ang) * 12, p.getY() + 1 + (i % 3), p.getZ() + Math.sin(ang) * 12, 1, 0, 0, 0, 0);
-                }
-            return false;
-        });
-    }
-
-    /** Secondary: Phantom Blades. */
-    static void blades(ServerPlayer p, Ultimate.Data d) {
-        if (!Ultimate.ready(p, d, 18)) return;
-        ServerLevel l = p.serverLevel();
-        if (l.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(25), x -> UltSkills.valid(p, x)).isEmpty()) { ReaperEvents.say(p, "No targets"); return; }
-        if (!ReaperEvents.spend(p, 1200)) return;
-        Ultimate.cd(p, d, 18, 600);
-        ReaperEvents.say(p, "Phantom Blades");
-        l.playSound(null, p.blockPosition(), SoundEvents.ILLUSIONER_PREPARE_BLINDNESS, SoundSource.PLAYERS, 2.0F, 1.2F);
-        int[] age = {0};
-        UltSkills.TASKS.add(() -> {
-            int a = age[0]++;
-            if (!p.isAlive() || p.level() != l) return true;
-            if (a < 40) {
-                for (int i = 0; i < 16; i++) {
-                    double ang = a * 0.25 + i * Math.PI / 8, rad = 2.6 + a * 0.01;
-                    Vec3 b = new Vec3(p.getX() + Math.cos(ang) * rad, p.getY() + 1.3 + Math.sin(a * 0.2 + i) * 0.4, p.getZ() + Math.sin(ang) * rad);
-                    l.sendParticles(new DustParticleOptions(new Vector3f(0.4F, 0.9F, 1.0F), 1.6F), b.x, b.y, b.z, 2, 0.02, 0.1, 0.02, 0);
-                    l.sendParticles(ParticleTypes.END_ROD, b.x, b.y + 0.2, b.z, 1, 0, 0.1, 0, 0);
-                }
-                return false;
-            }
-            List<LivingEntity> foes = l.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(25), x -> UltSkills.valid(p, x));
-            foes.sort((x, y) -> Double.compare(x.distanceToSqr(p), y.distanceToSqr(p)));
-            for (int i = 0; i < 16 && !foes.isEmpty(); i++) {
-                LivingEntity t = foes.get(i % foes.size());
-                double ang = 39 * 0.25 + i * Math.PI / 8;
-                Vec3 s = new Vec3(p.getX() + Math.cos(ang) * 3.0, p.getY() + 1.3, p.getZ() + Math.sin(ang) * 3.0);
-                Vec3 e = t.position().add(0, t.getBbHeight() / 2, 0);
-                for (int k = 0; k <= 10; k++) {
-                    Vec3 pt = s.lerp(e, k / 10.0);
-                    l.sendParticles(ParticleTypes.CRIT, pt.x, pt.y, pt.z, 1, 0, 0, 0, 0);
-                    l.sendParticles(new DustParticleOptions(new Vector3f(0.4F, 0.9F, 1.0F), 1.3F), pt.x, pt.y, pt.z, 1, 0, 0, 0, 0);
-                }
-                UltSkills.hit(p, t, 10.0F);
-                l.sendParticles(ParticleTypes.SWEEP_ATTACK, e.x, e.y, e.z, 1, 0, 0, 0, 0);
-            }
-            l.playSound(null, p.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 2.0F, 0.6F);
-            return true;
-        });
-    }
-
-    /** Shift+Secondary: Arise. */
-    static void arise(ServerPlayer p, Ultimate.Data d) {
-        if (!Ultimate.ready(p, d, 19)) return;
-        ServerLevel l = p.serverLevel();
-        long now = l.getGameTime();
-        List<Dead> near = new ArrayList<>();
-        for (Dead dd : DEAD) if (dd.dim() == l.dimension() && now - dd.time() <= 300 && dd.pos().distanceToSqr(p.position()) <= 400) near.add(dd);
-        if (near.isEmpty()) { ReaperEvents.say(p, "Arise: nothing has died nearby"); return; }
-        if (!ReaperEvents.spend(p, 600)) return;
-        Ultimate.cd(p, d, 19, 600);
-        int n = 0;
-        for (Dead dd : near) {
-            if (n >= 8) break;
-            DEAD.remove(dd);
-            if (spawnShadow(p, l, dd.type(), dd.pos())) n++;
-        }
-        l.playSound(null, p.blockPosition(), SoundEvents.WITHER_AMBIENT, SoundSource.PLAYERS, 2.0F, 0.5F);
-        ReaperEvents.say(p, "ARISE: " + n + " shadows");
-    }
-
-    // ------------------------------------------------------------------ Creator Menu page 2
     private static void bolt(ServerLevel l, Vec3 at) {
         net.minecraft.world.entity.LightningBolt b = EntityType.LIGHTNING_BOLT.create(l);
         if (b == null) return;
@@ -280,6 +51,131 @@ public final class UltSkills2 {
         l.addFreshEntity(b);
     }
 
+    private static final Random RND = new Random();
+
+    // ------------------------------------------------------------------ WORLD mode of the Void Sovereign
+    /** Primary: Gravity Collapse. Everything nearby is lifted, then the world slams it down. */
+    static void gravity(ServerPlayer p, Ultimate.Data d) {
+        if (!Ultimate.ready(p, d, 16) || !ReaperEvents.spend(p, 700)) return;
+        Ultimate.cd(p, d, 16, 500);
+        ServerLevel l = p.serverLevel();
+        List<LivingEntity> foes = l.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(15), x -> UltSkills.valid(p, x));
+        for (LivingEntity x : foes) x.addEffect(new MobEffectInstance(MobEffects.LEVITATION, 60, 3, false, false));
+        p.swing(net.minecraft.world.InteractionHand.MAIN_HAND, true);
+        l.playSound(null, p.blockPosition(), SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 3.0F, 0.5F);
+        ReaperEvents.say(p, "Gravity Collapse");
+        int[] age = {0};
+        UltSkills.TASKS.add(() -> {
+            int a = age[0]++;
+            if (a < 60) {
+                if (a % 3 == 0)
+                    for (int i = 0; i < 20; i++) {
+                        double ang = i * Math.PI / 10 + a * 0.2;
+                        l.sendParticles(new DustParticleOptions(new Vector3f(0.5F, 1.0F, 0.6F), 1.6F), p.getX() + Math.cos(ang) * 15, p.getY() + 0.3 + a * 0.08, p.getZ() + Math.sin(ang) * 15, 1, 0, 0, 0, 0);
+                    }
+                return false;
+            }
+            for (LivingEntity x : foes) {
+                if (!x.isAlive()) continue;
+                x.removeEffect(MobEffects.LEVITATION);
+                x.setDeltaMovement(0, -3.0, 0);
+                x.hurtMarked = true;
+                UltSkills.hit(p, x, 25.0F);
+                l.sendParticles(ParticleTypes.EXPLOSION, x.getX(), x.getY(), x.getZ(), 2, 0.4, 0.2, 0.4, 0);
+            }
+            l.playSound(null, p.blockPosition(), SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 3.0F, 0.6F);
+            return true;
+        });
+    }
+
+    /** Shift+Primary: Realm Slice. A line cut through the world, hits twice. */
+    static void slice(ServerPlayer p, Ultimate.Data d) {
+        if (!Ultimate.ready(p, d, 17) || !ReaperEvents.spend(p, 900)) return;
+        Ultimate.cd(p, d, 17, 400);
+        ServerLevel l = p.serverLevel();
+        Vec3 eye = p.getEyePosition(), look = p.getLookAngle(), end = eye.add(look.scale(35));
+        p.swing(net.minecraft.world.InteractionHand.MAIN_HAND, true);
+        for (double t = 1; t <= 35; t += 0.5) {
+            Vec3 pt = eye.add(look.scale(t)).add(0, -0.4, 0);
+            l.sendParticles(ParticleTypes.END_ROD, pt.x, pt.y, pt.z, 1, 0.05, 0.3, 0.05, 0);
+            l.sendParticles(new DustParticleOptions(new Vector3f(0.0F, 0.0F, 0.0F), 2.0F), pt.x, pt.y, pt.z, 2, 0.05, 0.4, 0.05, 0);
+        }
+        l.playSound(null, p.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.PLAYERS, 3.0F, 0.4F);
+        ReaperEvents.say(p, "Realm Slice");
+        for (int pass = 0; pass < 2; pass++) {
+            float dmg = pass == 0 ? 28.0F : 12.0F;
+            UltSkills.later(pass == 0 ? 1 : 12, () -> {
+                for (LivingEntity x : l.getEntitiesOfClass(LivingEntity.class, new AABB(eye, end).inflate(3), y -> UltSkills.valid(p, y))) {
+                    Vec3 c = x.getBoundingBox().getCenter().subtract(eye);
+                    double t = c.dot(look);
+                    if (t < 0 || t > 35 || c.subtract(look.scale(t)).length() > 2.5) continue;
+                    UltSkills.hit(p, x, dmg);
+                    l.sendParticles(ParticleTypes.SWEEP_ATTACK, x.getX(), x.getY() + 1, x.getZ(), 2, 0.3, 0.3, 0.3, 0);
+                }
+            });
+        }
+    }
+
+    /** Secondary: Cataclysm. Meteors fall on the area for 8 seconds. */
+    static void cataclysm(ServerPlayer p, Ultimate.Data d) {
+        if (!Ultimate.ready(p, d, 18) || !ReaperEvents.spend(p, 1500)) return;
+        Ultimate.cd(p, d, 18, 900);
+        ServerLevel l = p.serverLevel();
+        l.playSound(null, p.blockPosition(), SoundEvents.ENDER_DRAGON_GROWL, SoundSource.PLAYERS, 3.0F, 0.5F);
+        ReaperEvents.say(p, "Cataclysm (8 s)");
+        int[] age = {0};
+        UltSkills.TASKS.add(() -> {
+            int a = age[0]++;
+            if (a >= 160 || !p.isAlive() || p.level() != l) return true;
+            if (a % 5 != 0) return false;
+            for (int k = 0; k < 2; k++) {
+                List<LivingEntity> foes = l.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(24), x -> UltSkills.valid(p, x));
+                Vec3 at = !foes.isEmpty() && RND.nextInt(3) > 0 ? foes.get(RND.nextInt(foes.size())).position()
+                        : p.position().add((RND.nextDouble() - 0.5) * 30, 0, (RND.nextDouble() - 0.5) * 30);
+                for (int y = 26; y >= 0; y -= 2) {
+                    l.sendParticles(ParticleTypes.LARGE_SMOKE, at.x + y * 0.15, at.y + y, at.z, 1, 0.1, 0.1, 0.1, 0);
+                    l.sendParticles(ParticleTypes.FLAME, at.x + y * 0.15, at.y + y, at.z, 3, 0.2, 0.2, 0.2, 0.01);
+                }
+                UltSkills.later(10, () -> {
+                    l.sendParticles(ParticleTypes.EXPLOSION_EMITTER, at.x, at.y + 0.5, at.z, 1, 0, 0, 0, 0);
+                    l.sendParticles(ParticleTypes.LAVA, at.x, at.y + 0.5, at.z, 20, 1.5, 0.5, 1.5, 0);
+                    l.playSound(null, BlockPos.containing(at), SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 2.0F, 0.7F);
+                    for (LivingEntity x : l.getEntitiesOfClass(LivingEntity.class, new AABB(at.x - 4, at.y - 2, at.z - 4, at.x + 4, at.y + 4, at.z + 4), y -> UltSkills.valid(p, y))) {
+                        UltSkills.hit(p, x, 12.0F);
+                        x.setSecondsOnFire(5);
+                    }
+                });
+            }
+            return false;
+        });
+    }
+
+    /** Shift+Secondary: World Reset. Heals, cleanses and resets the other cooldowns. */
+    static void reset(ServerPlayer p, Ultimate.Data d) {
+        if (!Ultimate.ready(p, d, 19) || !ReaperEvents.spend(p, 1500)) return;
+        Ultimate.cd(p, d, 19, 1800);
+        ServerLevel l = p.serverLevel();
+        p.setHealth(p.getMaxHealth());
+        List<net.minecraft.world.effect.MobEffect> bad = new ArrayList<>();
+        for (MobEffectInstance m : p.getActiveEffects()) if (m.getEffect().getCategory() == net.minecraft.world.effect.MobEffectCategory.HARMFUL) bad.add(m.getEffect());
+        for (var m : bad) p.removeEffect(m);
+        for (int i = 12; i <= 18; i++) d.cd[i] = 0;
+        p.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 200, 4));
+        for (LivingEntity x : l.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(12), y -> UltSkills.valid(p, y))) {
+            Vec3 away = x.position().subtract(p.position()).multiply(1, 0, 1);
+            if (away.lengthSqr() > 1.0E-4) x.setDeltaMovement(away.normalize().scale(1.6).add(0, 0.5, 0));
+            x.hurtMarked = true;
+            x.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 2));
+        }
+        for (int i = 0; i < 80; i++) {
+            double ang = i * Math.PI / 40;
+            for (int r = 1; r <= 6; r++) l.sendParticles(ParticleTypes.END_ROD, p.getX() + Math.cos(ang) * r * 2, p.getY() + 0.3, p.getZ() + Math.sin(ang) * r * 2, 1, 0, 0.1, 0, 0.1);
+        }
+        l.playSound(null, p.blockPosition(), SoundEvents.TOTEM_USE, SoundSource.PLAYERS, 2.0F, 0.7F);
+        ReaperEvents.say(p, "World Reset: health restored, cooldowns reset");
+    }
+
+    // ------------------------------------------------------------------ Creator Menu page 2
     static void sun(ServerPlayer p) {
         ServerLevel l = p.serverLevel();
         Vec3 c = p.position().add(0, 12, 0);

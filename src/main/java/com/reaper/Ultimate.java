@@ -196,11 +196,11 @@ public final class Ultimate {
             case 5 -> {
                 if (d.dragon) { ReaperEvents.say(p, "Return to the human form first"); return; }
                 d.mode ^= 1;
-                String mn = d.form == 2 ? (d.mode == 0 ? "VOID" : "SHADOW MONARCH") : (d.mode == 0 ? "CREATOR" : "DESTRUCTIVE / DEATH");
+                String mn = d.form == 2 ? (d.mode == 0 ? "VOID" : "WORLD") : (d.mode == 0 ? "CREATOR" : "DESTRUCTIVE / DEATH");
                 ReaperEvents.say(p, "Mode: " + mn);
                 p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket(4, 22, 8));
                 p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket(net.minecraft.network.chat.Component.literal(mn)
-                        .withStyle(d.form == 2 ? (d.mode == 0 ? net.minecraft.ChatFormatting.AQUA : net.minecraft.ChatFormatting.DARK_PURPLE) : (d.mode == 0 ? net.minecraft.ChatFormatting.GOLD : net.minecraft.ChatFormatting.DARK_RED), net.minecraft.ChatFormatting.BOLD)));
+                        .withStyle(d.form == 2 ? (d.mode == 0 ? net.minecraft.ChatFormatting.AQUA : net.minecraft.ChatFormatting.GREEN) : (d.mode == 0 ? net.minecraft.ChatFormatting.GOLD : net.minecraft.ChatFormatting.DARK_RED), net.minecraft.ChatFormatting.BOLD)));
                 p.serverLevel().playSound(null, p.blockPosition(), SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 1.5F, d.mode == 0 ? 1.4F : 0.6F);
                 p.serverLevel().sendParticles(d.mode == 0 ? ParticleTypes.END_ROD : ParticleTypes.SOUL_FIRE_FLAME, p.getX(), p.getY() + 1, p.getZ(), 60, 0.6, 1.0, 0.6, 0.15);
                 ReaperEvents.sync(p);
@@ -222,10 +222,10 @@ public final class Ultimate {
                 }
             } else {
                 switch (kind) {
-                    case 0 -> UltSkills2.army(p, d);
-                    case 1 -> UltSkills2.timeStop(p, d);
-                    case 2 -> UltSkills2.blades(p, d);
-                    case 3 -> UltSkills2.arise(p, d);
+                    case 0 -> UltSkills2.gravity(p, d);
+                    case 1 -> UltSkills2.slice(p, d);
+                    case 2 -> UltSkills2.cataclysm(p, d);
+                    case 3 -> UltSkills2.reset(p, d);
                     default -> { }
                 }
             }
@@ -308,7 +308,7 @@ public final class Ultimate {
             for (int y = 0; y < 26; y++) l.sendParticles(ParticleTypes.END_ROD, p.getX(), p.getY() + y, p.getZ(), 1, 0.15, 0, 0.15, 0);
         double ph = t * 0.07; // magic circle under the feet and orbiting souls
         if (t % 2 == 0) {
-            float[] cc = d.form == 2 ? (d.mode == 1 ? new float[]{0.6F, 0.15F, 1.0F} : new float[]{0.3F, 0.9F, 1.0F})
+            float[] cc = d.form == 2 ? (d.mode == 1 ? new float[]{0.4F, 1.0F, 0.5F} : new float[]{0.3F, 0.9F, 1.0F})
                     : (d.mode == 0 ? new float[]{1.0F, 0.8F, 0.2F} : new float[]{0.9F, 0.1F, 0.2F});
             net.minecraft.core.particles.ParticleOptions col = new net.minecraft.core.particles.DustParticleOptions(new org.joml.Vector3f(cc[0], cc[1], cc[2]), 1.2F);
             for (int i = 0; i < 18; i++) {

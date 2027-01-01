@@ -148,11 +148,11 @@ public final class UltClient {
             g.drawString(mc.font, "[" + sk + "] Eclipse (1500)" + cd(CD[2]), 8, y - 55, CD[2] > 0 ? 0xFF8080 : 0x999999);
             g.drawString(mc.font, "Shift+[" + sk + "] Reaping Strike (1000)" + cd(CD[3]), 8, y - 66, CD[3] > 0 ? 0xFF8080 : 0x999999);
         } else if (form == 2) {
-            g.drawString(mc.font, "SHADOW MONARCH   [" + save + "] switch mode", 8, y - 22, 0xB070FF);
-            g.drawString(mc.font, "[" + pk + "] Shadow Army (500)" + cd(CD[0]), 8, y - 33, CD[0] > 0 ? 0xFF8080 : 0x999999);
-            g.drawString(mc.font, "Shift+[" + pk + "] Time Stop (2000)" + cd(CD[1]), 8, y - 44, CD[1] > 0 ? 0xFF8080 : 0x999999);
-            g.drawString(mc.font, "[" + sk + "] Phantom Blades (1200)" + cd(CD[2]), 8, y - 55, CD[2] > 0 ? 0xFF8080 : 0x999999);
-            g.drawString(mc.font, "Shift+[" + sk + "] Arise (600)" + cd(CD[3]), 8, y - 66, CD[3] > 0 ? 0xFF8080 : 0x999999);
+            g.drawString(mc.font, "WORLD   [" + save + "] switch mode", 8, y - 22, 0x70FF90);
+            g.drawString(mc.font, "[" + pk + "] Gravity Collapse (700)" + cd(CD[0]), 8, y - 33, CD[0] > 0 ? 0xFF8080 : 0x999999);
+            g.drawString(mc.font, "Shift+[" + pk + "] Realm Slice (900)" + cd(CD[1]), 8, y - 44, CD[1] > 0 ? 0xFF8080 : 0x999999);
+            g.drawString(mc.font, "[" + sk + "] Cataclysm (1500)" + cd(CD[2]), 8, y - 55, CD[2] > 0 ? 0xFF8080 : 0x999999);
+            g.drawString(mc.font, "Shift+[" + sk + "] World Reset (1500)" + cd(CD[3]), 8, y - 66, CD[3] > 0 ? 0xFF8080 : 0x999999);
         } else if (mode == 0) {
             g.drawString(mc.font, "CREATOR   [" + save + "] switch mode", 8, y - 22, 0xFFD060);
             g.drawString(mc.font, "[" + pk + "] Creator Blocks (100)" + cd(CD[0]), 8, y - 33, CD[0] > 0 ? 0xFF8080 : 0x999999);

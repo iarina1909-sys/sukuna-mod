@@ -71,8 +71,7 @@ public final class UltSkills {
     }
 
     static boolean valid(ServerPlayer p, LivingEntity x) {
-        return x != p && x.isAlive() && !(x instanceof ArmorStand) && !x.getPersistentData().contains(UltSkills2.SHADOW)
-                && !(x instanceof net.minecraft.world.entity.animal.IronGolem g && g.isPlayerCreated())
+        return x != p && x.isAlive() && !(x instanceof ArmorStand) && !(x instanceof net.minecraft.world.entity.animal.IronGolem g && g.isPlayerCreated())
                 && !(x instanceof ServerPlayer sp && (sp.isSpectator() || sp.isCreative()));
     }
 

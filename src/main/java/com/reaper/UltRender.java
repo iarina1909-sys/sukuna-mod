@@ -113,9 +113,9 @@ public final class UltRender {
         vlo = 0F; vhi = 1F;
     }
 
-    /** Eye / halo colour by form and mode: creator gold, death red, void cyan, shadow monarch purple. */
+    /** Eye / halo colour by form and mode: creator gold, death red, void cyan, world green. */
     private static void setCol(int f, int eye) {
-        if ((f & 8) != 0) { if ((f & 32) != 0) { cr = 170; cg = 70; cb = 255; } else { cr = 90; cg = 230; cb = 255; } }
+        if ((f & 8) != 0) { if ((f & 32) != 0) { cr = 120; cg = 255; cb = 150; } else { cr = 90; cg = 230; cb = 255; } }
         else if ((f & 16) != 0) { cr = 255; cg = 205; cb = 70; }
         else { cr = 255; cg = eye == 1 ? 30 : 40; cb = eye == 1 ? 40 : 60; }
     }
