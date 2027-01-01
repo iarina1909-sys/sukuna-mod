@@ -326,29 +326,40 @@ public final class UltSkills {
             }
             case 7 -> { // guards
                 if (!ReaperEvents.spend(p, 500)) return;
-                for (int i = 0; i < 3; i++) {
+                for (int i = 0; i < 5; i++) {
                     net.minecraft.world.entity.animal.IronGolem g = EntityType.IRON_GOLEM.create(l);
                     if (g == null) continue;
-                    double ang = i * Math.PI * 2 / 3;
+                    double ang = i * Math.PI * 2 / 5;
                     g.moveTo(p.getX() + Math.cos(ang) * 2.5, p.getY(), p.getZ() + Math.sin(ang) * 2.5, p.getYRot(), 0);
                     g.setPlayerCreated(true);
+                    g.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 1800, 2));
+                    g.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 1800, 1));
                     l.addFreshEntity(g);
                     l.sendParticles(ParticleTypes.END_ROD, g.getX(), g.getY() + 1, g.getZ(), 15, 0.4, 0.8, 0.4, 0.05);
                     later(1800, () -> { if (g.isAlive()) g.discard(); });
                 }
-                ReaperEvents.say(p, "Creator Guards: three golems for 90 s");
+                ReaperEvents.say(p, "Creator Guards: five strong golems for 90 s");
             }
             case 8 -> { // feast
                 if (!ReaperEvents.spend(p, 100)) return;
                 p.getFoodData().setFoodLevel(20);
                 p.getFoodData().setSaturation(20.0F);
                 p.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 200, 1));
+                p.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 600, 4));
                 ReaperEvents.say(p, "Creator Feast");
             }
             case 9 -> { if (!ReaperEvents.spend(p, 700)) return; UltSkills2.sun(p); }
             case 10 -> { if (!ReaperEvents.spend(p, 800)) return; UltSkills2.storm(p); }
             case 11 -> { if (!ReaperEvents.spend(p, 400)) return; UltSkills2.mountain(p); }
             case 12 -> { if (!ReaperEvents.spend(p, 500)) return; UltSkills2.life(p); }
+            case 17 -> { if (!ReaperEvents.spend(p, 500)) return; UltSkills2.dome(p); }
+            case 18 -> { if (!ReaperEvents.spend(p, 900)) return; UltSkills2.colossus(p); }
+            case 19 -> {
+                if (!UltSkills2.cage(p, false)) { ReaperEvents.say(p, "Create Cage: look at an enemy"); return; }
+                if (!ReaperEvents.spend(p, 400)) return;
+                UltSkills2.cage(p, true);
+            }
+            case 20 -> { if (!ReaperEvents.spend(p, 400)) return; UltSkills2.blessing(p); }
             default -> { return; }
         }
         Ultimate.cd(p, d, 1, n > 8 ? 200 : 100);

@@ -18,7 +18,11 @@ public final class CreatorMenu extends Screen {
             "1  Create Sun: a burning sun 12 blocks up, burns enemies for 15 s (700 souls)",
             "2  Create Storm: lightning strikes your enemies for 10 s (800 souls)",
             "3  Create Mountain: a stone mountain rises ahead and throws enemies up (400 souls)",
-            "4  Create Life: plants grow, animals appear, allies are healed (500 souls)"}};
+            "4  Create Life: plants grow, animals appear, allies are healed (500 souls)"}, {
+            "1  Create Dome: a glass sanctuary around you for 40 s, Resistance III (500 souls)",
+            "2  Create Colossus: a giant guardian with 150 hearts and 30 damage for 60 s (900 souls)",
+            "3  Create Cage: encases the enemy you look at in obsidian for 15 s (400 souls)",
+            "4  Creator's Blessing: Strength II, Speed II, Regeneration for allies for 60 s (400 souls)"}};
     private int page;
 
     CreatorMenu() { super(Component.literal("Creator Menu")); }
@@ -28,7 +32,7 @@ public final class CreatorMenu extends Screen {
     @Override
     public boolean keyPressed(int key, int scan, int mods) {
         int n = key >= 49 && key <= 57 ? key - 48 : key >= 321 && key <= 329 ? key - 320 : 0;
-        if (n == 9) { page ^= 1; return true; }
+        if (n == 9) { page = (page + 1) % PAGES.length; return true; }
         if (n > 0 && n <= PAGES[page].length) {
             ReaperMod.CHANNEL.sendToServer(new ReaperMod.UKey(10 + page * 8 + n));
             onClose();
@@ -43,7 +47,7 @@ public final class CreatorMenu extends Screen {
         int w = 440, h = 34 + lines.length * 12 + 8, x = width / 2 - w / 2, y = height / 2 - h - 20;
         g.fill(x - 2, y - 2, x + w + 2, y + h + 2, 0xFFFFD060);
         g.fill(x, y, x + w, y + h, 0xEE1A1030);
-        g.drawCenteredString(font, "CREATOR MENU  -  page " + (page + 1) + "/2   [9] next page   (Esc to close)", width / 2, y + 5, 0xFFD060);
+        g.drawCenteredString(font, "CREATOR MENU  -  page " + (page + 1) + "/3   [9] next page   (Esc to close)", width / 2, y + 5, 0xFFD060);
         for (int i = 0; i < lines.length; i++) g.drawString(font, lines[i], x + 10, y + 22 + i * 12, 0xFFFFFF);
     }
 }

@@ -274,4 +274,87 @@ public final class UltSkills2 {
         l.playSound(null, p.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 2.0F, 0.8F);
         ReaperEvents.say(p, "Create Life");
     }
+
+    // ------------------------------------------------------------------ Creator Menu page 3
+    static void dome(ServerPlayer p) {
+        ServerLevel l = p.serverLevel();
+        BlockPos c = p.blockPosition();
+        List<BlockPos> placed = new ArrayList<>();
+        for (int dx = -9; dx <= 9; dx++)
+            for (int dy = -1; dy <= 9; dy++)
+                for (int dz = -9; dz <= 9; dz++) {
+                    double dist = Math.sqrt(dx * dx + dy * dy + dz * dz);
+                    if (dist < 8.0 || dist > 9.0) continue;
+                    BlockPos pos = c.offset(dx, dy, dz);
+                    if (UltSkills.replaceable(l, pos)) { l.setBlock(pos, Blocks.GLASS.defaultBlockState(), 3); placed.add(pos); }
+                }
+        p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 800, 2));
+        l.playSound(null, c, SoundEvents.BEACON_ACTIVATE, SoundSource.PLAYERS, 2.0F, 1.2F);
+        UltSkills.later(800, () -> { for (BlockPos pos : placed) if (l.getBlockState(pos).is(Blocks.GLASS)) l.setBlock(pos, Blocks.AIR.defaultBlockState(), 3); });
+        ReaperEvents.say(p, "Create Dome: a glass sanctuary for 40 s (Resistance III)");
+    }
+
+    static void colossus(ServerPlayer p) {
+        ServerLevel l = p.serverLevel();
+        net.minecraft.world.entity.animal.IronGolem g = EntityType.IRON_GOLEM.create(l);
+        if (g == null) return;
+        Vec3 f = UltSkills.flat(p);
+        g.moveTo(p.getX() + f.x * 3, p.getY(), p.getZ() + f.z * 3, p.getYRot(), 0);
+        g.setPlayerCreated(true);
+        AttributeInstance hp = g.getAttribute(Attributes.MAX_HEALTH);
+        if (hp != null) hp.setBaseValue(300.0);
+        g.setHealth(300.0F);
+        AttributeInstance dm = g.getAttribute(Attributes.ATTACK_DAMAGE);
+        if (dm != null) dm.setBaseValue(30.0);
+        g.setGlowingTag(true);
+        g.setCustomName(net.minecraft.network.chat.Component.literal("Colossus"));
+        g.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 1200, 1));
+        l.addFreshEntity(g);
+        l.sendParticles(ParticleTypes.END_ROD, g.getX(), g.getY() + 1, g.getZ(), 60, 0.8, 1.5, 0.8, 0.1);
+        l.playSound(null, p.blockPosition(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 2.0F, 0.3F);
+        UltSkills.later(1200, () -> { if (g.isAlive()) g.discard(); });
+        ReaperEvents.say(p, "Create Colossus: 150 hearts, 30 damage, 60 s");
+    }
+
+    /** Encases the enemy you look at in a shell of obsidian for 15 s. build=false only checks that there is a target. */
+    static boolean cage(ServerPlayer p, boolean build) {
+        ServerLevel l = p.serverLevel();
+        Vec3 eye = p.getEyePosition(), look = p.getLookAngle();
+        LivingEntity best = null;
+        double bd = Double.MAX_VALUE;
+        for (LivingEntity t : l.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(25), x -> UltSkills.valid(p, x))) {
+            var h = t.getBoundingBox().inflate(0.6).clip(eye, eye.add(look.scale(25)));
+            if (h.isPresent() && eye.distanceToSqr(h.get()) < bd) { bd = eye.distanceToSqr(h.get()); best = t; }
+        }
+        if (best == null) return false;
+        if (!build) return true;
+        BlockPos c = best.blockPosition();
+        List<BlockPos> placed = new ArrayList<>();
+        for (int dx = -2; dx <= 2; dx++)
+            for (int dy = -1; dy <= 3; dy++)
+                for (int dz = -2; dz <= 2; dz++) {
+                    boolean shell = Math.abs(dx) == 2 || Math.abs(dz) == 2 || dy == -1 || dy == 3;
+                    if (!shell) continue;
+                    BlockPos pos = c.offset(dx, dy, dz);
+                    if (UltSkills.replaceable(l, pos)) { l.setBlock(pos, Blocks.OBSIDIAN.defaultBlockState(), 3); placed.add(pos); }
+                }
+        l.playSound(null, c, SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 2.0F, 0.5F);
+        UltSkills.later(300, () -> { for (BlockPos pos : placed) if (l.getBlockState(pos).is(Blocks.OBSIDIAN)) l.setBlock(pos, Blocks.AIR.defaultBlockState(), 3); });
+        ReaperEvents.say(p, "Create Cage (15 s)");
+        return true;
+    }
+
+    static void blessing(ServerPlayer p) {
+        ServerLevel l = p.serverLevel();
+        for (ServerPlayer sp : l.players())
+            if (sp.distanceTo(p) <= 15) {
+                sp.addEffect(new MobEffectInstance(MobEffects.DAMAGE_BOOST, 1200, 1));
+                sp.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 1200, 1));
+                sp.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 1200, 0));
+                sp.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 1200, 4));
+                l.sendParticles(ParticleTypes.END_ROD, sp.getX(), sp.getY() + 1, sp.getZ(), 40, 0.5, 1.0, 0.5, 0.1);
+            }
+        l.playSound(null, p.blockPosition(), SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 2.0F, 1.2F);
+        ReaperEvents.say(p, "Creator's Blessing: Strength II, Speed II, Regeneration for 60 s");
+    }
 }
