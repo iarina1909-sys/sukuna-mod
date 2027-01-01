@@ -51,11 +51,18 @@ import java.util.function.Function;
 /** The skills of the ultimate form: Creator mode, Destructive / Death mode and the dragon form. */
 @Mod.EventBusSubscriber(modid = "reaper")
 public final class UltSkills {
-    private static final Random RND = new Random();
-    private static final List<BooleanSupplier> TASKS = new ArrayList<>();
+    static final Random RND = new Random();
+    static final List<BooleanSupplier> TASKS = new ArrayList<>();
     private static final List<Wall> WALLS = new ArrayList<>();
     private static final List<Cloud> CLOUDS = new ArrayList<>();
     private static final BlockState WALL_BLOCK = Blocks.AMETHYST_BLOCK.defaultBlockState();
+
+    private static BlockState wallState() {
+        int r = RND.nextInt(6);
+        return (r < 4 ? Blocks.AMETHYST_BLOCK : r == 4 ? Blocks.OBSIDIAN : Blocks.CRYING_OBSIDIAN).defaultBlockState();
+    }
+
+    private static boolean isWall(BlockState s) { return s.is(Blocks.AMETHYST_BLOCK) || s.is(Blocks.OBSIDIAN) || s.is(Blocks.CRYING_OBSIDIAN); }
 
     // ------------------------------------------------------------------ helpers
     static void later(int ticks, Runnable r) {
@@ -64,26 +71,29 @@ public final class UltSkills {
     }
 
     static boolean valid(ServerPlayer p, LivingEntity x) {
-        return x != p && x.isAlive() && !(x instanceof ArmorStand) && !(x instanceof ServerPlayer sp && (sp.isSpectator() || sp.isCreative()));
+        return x != p && x.isAlive() && !(x instanceof ArmorStand) && !x.getPersistentData().contains(UltSkills2.SHADOW)
+                && !(x instanceof net.minecraft.world.entity.animal.IronGolem g && g.isPlayerCreated())
+                && !(x instanceof ServerPlayer sp && (sp.isSpectator() || sp.isCreative()));
     }
 
-    private static Vec3 flat(ServerPlayer p) {
+    static Vec3 flat(ServerPlayer p) {
         Vec3 look = p.getLookAngle(), f = new Vec3(look.x, 0, look.z);
         return f.lengthSqr() < 1.0E-4 ? new Vec3(0, 0, 1) : f.normalize();
     }
 
-    private static void hit(ServerPlayer p, LivingEntity t, float dmg) {
+    static void hit(ServerPlayer p, LivingEntity t, float dmg) {
         t.invulnerableTime = 0;
         t.hurt(p.damageSources().playerAttack(p), dmg);
     }
 
-    private static boolean replaceable(Level l, BlockPos pos) {
+    static boolean replaceable(Level l, BlockPos pos) {
         BlockState s = l.getBlockState(pos);
         return s.isAir() || s.canBeReplaced();
     }
 
     static void restoreFlight(ServerPlayer p) {
-        if (p.isCreative() || p.isSpectator()) return;
+        p.getAbilities().setFlyingSpeed(0.05F);
+        if (p.isCreative() || p.isSpectator()) { p.onUpdateAbilities(); return; }
         p.getAbilities().mayfly = false;
         p.getAbilities().flying = false;
         p.onUpdateAbilities();
@@ -132,19 +142,20 @@ public final class UltSkills {
         Wall w = new Wall(p.serverLevel(), p.getUUID(), dir, p.blockPosition().relative(dir, 3));
         WALLS.add(w);
         p.swing(InteractionHand.MAIN_HAND, true);
-        p.serverLevel().playSound(null, p.blockPosition(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 1.0F, 0.5F);
-        ReaperEvents.say(p, "Creator Blocks: hit the wall to throw it");
+        p.serverLevel().playSound(null, p.blockPosition(), SoundEvents.ANVIL_LAND, SoundSource.PLAYERS, 2.0F, 0.5F);
+        p.serverLevel().sendParticles(ParticleTypes.END_ROD, p.getX(), p.getY() + 0.2, p.getZ(), 40, 1.5, 0.1, 1.5, 0.1);
+        ReaperEvents.say(p, "Let there be a wall: hit it to throw it (9 x 10 blocks, 7 hearts)");
     }
 
     private static void wallTick(Wall w) {
         if (w.launched) return;
         w.age++;
-        if (w.age <= 8) { // the wall rises layer by layer
+        if (w.age <= 10) { // the wall rises layer by layer
             int h = w.age - 1;
-            for (int s = -2; s <= 2; s++) {
+            for (int s = -4; s <= 4; s++) {
                 BlockPos pos = w.base.relative(w.side, s).above(h);
                 if (replaceable(w.l, pos)) {
-                    w.l.setBlock(pos, WALL_BLOCK, 3);
+                    w.l.setBlock(pos, wallState(), 3);
                     w.blocks.add(pos);
                 }
                 w.l.sendParticles(ParticleTypes.CLOUD, pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5, 2, 0.3, 0.3, 0.3, 0.02);
@@ -154,7 +165,7 @@ public final class UltSkills {
     }
 
     private static void removeWall(Wall w) {
-        for (BlockPos pos : w.blocks) if (w.l.getBlockState(pos).is(WALL_BLOCK.getBlock())) w.l.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
+        for (BlockPos pos : w.blocks) if (isWall(w.l.getBlockState(pos))) w.l.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
         w.blocks.clear();
         w.launched = true;
         for (Display.BlockDisplay b : w.shown) b.discard();
@@ -172,7 +183,7 @@ public final class UltSkills {
         double minX = 1e9, minY = 1e9, minZ = 1e9, maxX = -1e9, maxY = -1e9, maxZ = -1e9;
         for (BlockPos pos : w.blocks) {
             BlockState st = w.l.getBlockState(pos);
-            if (!st.is(WALL_BLOCK.getBlock())) continue;
+            if (!isWall(st)) continue;
             w.l.setBlock(pos, Blocks.AIR.defaultBlockState(), 3);
             Display.BlockDisplay b = EntityType.BLOCK_DISPLAY.create(w.l);
             if (b == null) continue;
@@ -200,9 +211,10 @@ public final class UltSkills {
         for (LivingEntity t : w.l.getEntitiesOfClass(LivingEntity.class, now.inflate(0.4), x -> x.isAlive() && !x.getUUID().equals(w.owner) && !(x instanceof ArmorStand))) {
             if (!w.hitSet.add(t.getUUID())) continue;
             t.invulnerableTime = 0;
-            t.hurt(owner != null ? owner.damageSources().playerAttack(owner) : w.l.damageSources().magic(), 10.0F); // 5 hearts
+            t.hurt(owner != null ? owner.damageSources().playerAttack(owner) : w.l.damageSources().magic(), 14.0F); // 7 hearts
             t.push(w.vel.x * 1.2, 0.4, w.vel.z * 1.2);
             t.hurtMarked = true;
+            t.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 40, 2));
         }
         Vec3 c = now.getCenter().add(w.vel.normalize().scale(1.6));
         int solid = 0;
@@ -210,6 +222,10 @@ public final class UltSkills {
             if (!w.l.getBlockState(BlockPos.containing(c.x, y, c.z)).isAir()) solid++;
         if (solid >= 2) {
             w.l.sendParticles(ParticleTypes.EXPLOSION, c.x, c.y, c.z, 6, 1.5, 1.5, 1.5, 0);
+            for (LivingEntity t : w.l.getEntitiesOfClass(LivingEntity.class, new AABB(c.x - 4, c.y - 4, c.z - 4, c.x + 4, c.y + 4, c.z + 4), x -> x.isAlive() && !x.getUUID().equals(w.owner) && !(x instanceof ArmorStand))) {
+                t.invulnerableTime = 0;
+                t.hurt(owner != null ? owner.damageSources().playerAttack(owner) : w.l.damageSources().magic(), 6.0F); // impact blast: 3 hearts
+            }
             w.l.playSound(null, BlockPos.containing(c), SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 1.0F, 1.0F);
             removeWall(w);
         }
@@ -247,34 +263,34 @@ public final class UltSkills {
                 Direction dir = Direction.getNearest(p.getLookAngle().x, 0, p.getLookAngle().z);
                 BlockPos start = p.blockPosition().below();
                 List<BlockPos> placed = new ArrayList<>();
-                for (int i = 1; i <= 30; i++)
+                for (int i = 1; i <= 40; i++)
                     for (int s = -1; s <= 1; s++) {
                         BlockPos pos = start.relative(dir, i).relative(dir.getClockWise(), s);
                         if (replaceable(l, pos)) { l.setBlock(pos, WALL_BLOCK, 3); placed.add(pos); }
                     }
                 later(600, () -> clear(l, placed));
-                ReaperEvents.say(p, "Creator Bridge (30 s)");
+                ReaperEvents.say(p, "Creator Bridge: 40 blocks (30 s)");
             }
             case 2 -> { // tower
                 if (!ReaperEvents.spend(p, 100)) return;
                 BlockPos base = p.blockPosition().below();
                 List<BlockPos> placed = new ArrayList<>();
-                for (int y = 0; y < 20; y++)
+                for (int y = 0; y < 30; y++)
                     for (int dx = -1; dx <= 1; dx++)
                         for (int dz = -1; dz <= 1; dz++) {
                             BlockPos pos = base.offset(dx, y, dz);
                             if (replaceable(l, pos)) { l.setBlock(pos, WALL_BLOCK, 3); placed.add(pos); }
                         }
-                p.teleportTo(p.getX(), base.getY() + 20.0, p.getZ());
+                p.teleportTo(p.getX(), base.getY() + 30.0, p.getZ());
                 p.addEffect(new MobEffectInstance(MobEffects.SLOW_FALLING, 1000, 0, false, false));
                 later(800, () -> clear(l, placed));
                 ReaperEvents.say(p, "Creator Tower (40 s)");
             }
             case 3 -> { // shield
                 if (!ReaperEvents.spend(p, 200)) return;
-                p.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 1200, 4));
+                p.addEffect(new MobEffectInstance(MobEffects.ABSORPTION, 1200, 9));
                 l.sendParticles(ParticleTypes.END_ROD, p.getX(), p.getY() + 1, p.getZ(), 40, 0.6, 0.9, 0.6, 0.05);
-                ReaperEvents.say(p, "Creator Shield: 10 extra hearts for 60 s");
+                ReaperEvents.say(p, "Creator Shield: 20 extra hearts for 60 s");
             }
             case 4 -> { // restore
                 if (!ReaperEvents.spend(p, 300)) return;
@@ -330,9 +346,13 @@ public final class UltSkills {
                 p.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 200, 1));
                 ReaperEvents.say(p, "Creator Feast");
             }
+            case 9 -> { if (!ReaperEvents.spend(p, 700)) return; UltSkills2.sun(p); }
+            case 10 -> { if (!ReaperEvents.spend(p, 800)) return; UltSkills2.storm(p); }
+            case 11 -> { if (!ReaperEvents.spend(p, 400)) return; UltSkills2.mountain(p); }
+            case 12 -> { if (!ReaperEvents.spend(p, 500)) return; UltSkills2.life(p); }
             default -> { return; }
         }
-        Ultimate.cd(p, d, 1, 100);
+        Ultimate.cd(p, d, 1, n > 8 ? 200 : 100);
         ReaperEvents.sync(p);
     }
 
@@ -351,7 +371,17 @@ public final class UltSkills {
         float[][] colors = {{1, 0.1F, 0.1F}, {1, 0.55F, 0}, {1, 0.9F, 0.1F}, {0.2F, 1, 0.3F}, {0.2F, 0.7F, 1}, {0.4F, 0.3F, 1}, {0.8F, 0.2F, 1}};
         int[] age = {0};
         TASKS.add(() -> {
-            if (!p.isAlive() || p.level() != l || age[0] > 240) return true;
+            if (!p.isAlive() || p.level() != l) return true;
+            if (age[0] > 300) { // finale: the seven worlds collapse
+                for (int i = 0; i < 60; i++) {
+                    float[] c = colors[i % 7];
+                    double ang = i * Math.PI / 30;
+                    for (int k = 1; k <= 8; k++) l.sendParticles(new DustParticleOptions(new Vector3f(c[0], c[1], c[2]), 2.0F), p.getX() + Math.cos(ang) * k * 2, p.getY() + 1, p.getZ() + Math.sin(ang) * k * 2, 1, 0, 0.1, 0, 0);
+                }
+                l.playSound(null, p.blockPosition(), SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 3.0F, 0.8F);
+                for (LivingEntity t : l.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(14), x -> valid(p, x))) { hit(p, t, 40.0F); t.setSecondsOnFire(6); }
+                return true;
+            }
             int a = age[0]++;
             for (int i = 0; i < 7; i++) { // seven orbiting worlds
                 double ang = a * 0.12 + i * Math.PI * 2 / 7;
@@ -360,13 +390,13 @@ public final class UltSkills {
             }
             if (a % Ultimate.slowT(p, 10) == 0) {
                 List<LivingEntity> foes = l.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(16), x -> valid(p, x));
-                for (int k = 0; k < 3 && !foes.isEmpty(); k++) {
+                for (int k = 0; k < 5 && !foes.isEmpty(); k++) {
                     LivingEntity t = foes.remove(RND.nextInt(foes.size()));
                     float[] c = colors[RND.nextInt(7)];
                     for (int y = 0; y < 14; y++)
                         l.sendParticles(new DustParticleOptions(new Vector3f(c[0], c[1], c[2]), 2.2F), t.getX(), t.getY() + y * 0.7, t.getZ(), 2, 0.1, 0.1, 0.1, 0);
                     l.sendParticles(ParticleTypes.END_ROD, t.getX(), t.getY() + 1, t.getZ(), 12, 0.3, 0.5, 0.3, 0.08);
-                    hit(p, t, 6.0F); // 3 hearts
+                    hit(p, t, 8.0F); // 4 hearts
                 }
             }
             return false;
@@ -381,6 +411,9 @@ public final class UltSkills {
         Ultimate.cd(p, d, 3, 600);
         ServerLevel l = p.serverLevel();
         l.sendParticles(ParticleTypes.REVERSE_PORTAL, p.getX(), p.getY() + 1, p.getZ(), 60, 0.4, 0.8, 0.4, 0.2);
+        for (LivingEntity t : l.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(8), x -> valid(p, x))) { hit(p, t, 10.0F); t.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 2)); }
+        l.sendParticles(ParticleTypes.EXPLOSION, p.getX(), p.getY() + 1, p.getZ(), 6, 1.5, 0.8, 1.5, 0);
+        p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 20, 4, false, false));
         p.teleportTo(l, s.x(), s.y(), s.z(), s.yRot(), s.xRot());
         p.setHealth(Math.max(p.getHealth(), s.hp()));
         p.fallDistance = 0;
@@ -426,11 +459,30 @@ public final class UltSkills {
         from.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, p.getX(), p.getY() + 1, p.getZ(), 80, 1.5, 1.2, 1.5, 0.05);
         from.playSound(null, p.blockPosition(), SoundEvents.END_PORTAL_SPAWN, SoundSource.PLAYERS, 1.5F, 0.6F);
         p.teleportTo(dl, 0.5, 4.0, 0.5, p.getYRot(), 0);
+        buildShrine(dl);
         for (LivingEntity t : near) {
             dm.pulled.add(t.getUUID());
             move(t, dl, 0.5 + (RND.nextDouble() - 0.5) * 8, 4.0, 0.5 + (RND.nextDouble() - 0.5) * 8);
         }
         ReaperEvents.say(p, "Domain Expansion: Infinity Shrine");
+    }
+
+    /** The Infinity Shrine: a black shrine with pillars and a crying obsidian roof, built once at z = 14. */
+    private static void buildShrine(ServerLevel dl) {
+        BlockPos o = new BlockPos(0, 4, 14);
+        if (dl.getBlockState(o).is(Blocks.POLISHED_BLACKSTONE_BRICKS)) return;
+        BlockState brick = Blocks.POLISHED_BLACKSTONE_BRICKS.defaultBlockState(), pillar = Blocks.CHISELED_POLISHED_BLACKSTONE.defaultBlockState();
+        for (int dx = -7; dx <= 7; dx++) for (int dz = -5; dz <= 5; dz++) dl.setBlock(o.offset(dx, 0, dz), brick, 2);
+        for (int dx = -6; dx <= 6; dx++) for (int dz = -4; dz <= 4; dz++) dl.setBlock(o.offset(dx, 1, dz), Blocks.BLACKSTONE.defaultBlockState(), 2);
+        for (int sx : new int[]{-5, -2, 2, 5}) for (int sz : new int[]{-3, 3})
+            for (int y = 2; y <= 7; y++) dl.setBlock(o.offset(sx, y, sz), pillar, 2);
+        for (int dx = -7; dx <= 7; dx++) for (int dz = -5; dz <= 5; dz++) dl.setBlock(o.offset(dx, 8, dz), Blocks.BLACKSTONE.defaultBlockState(), 2);
+        for (int dx = -5; dx <= 5; dx++) for (int dz = -3; dz <= 3; dz++) dl.setBlock(o.offset(dx, 9, dz), Blocks.BLACKSTONE.defaultBlockState(), 2);
+        for (int dx = -3; dx <= 3; dx++) for (int dz = -1; dz <= 1; dz++) dl.setBlock(o.offset(dx, 10, dz), Blocks.CRYING_OBSIDIAN.defaultBlockState(), 2);
+        for (int y = 2; y <= 4; y++) dl.setBlock(o.offset(0, y, 0), Blocks.SOUL_LANTERN.defaultBlockState(), 2);
+        dl.setBlock(o.offset(0, 2, 0), Blocks.CRYING_OBSIDIAN.defaultBlockState(), 2);
+        dl.setBlock(o.offset(0, 3, 0), Blocks.CRYING_OBSIDIAN.defaultBlockState(), 2);
+        dl.setBlock(o.offset(0, 4, 0), Blocks.SOUL_LANTERN.defaultBlockState(), 2);
     }
 
     private static void leaveDomain(ServerPlayer p, Ultimate.Data d, MinecraftServer server, ServerLevel dl) {
@@ -462,11 +514,17 @@ public final class UltSkills {
         boolean on = false;
         for (ServerPlayer sp : dl.players()) { Ultimate.Data dd = Ultimate.data(sp); if (dd != null && dd.dmgOn) on = true; }
         if (!on) return;
+        for (ServerPlayer sp : dl.players()) if (Ultimate.DATA.containsKey(sp.getUUID())) sp.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SPEED, 60, 1, false, false));
         List<LivingEntity> all = new ArrayList<>();
+        java.util.Map<UUID, Integer> healed = new java.util.HashMap<>();
         for (Entity en : dl.getAllEntities()) if (en instanceof LivingEntity le && le.isAlive() && !(le instanceof ArmorStand)) all.add(le);
         for (LivingEntity le : all) {
             if (le instanceof ServerPlayer sp && (Ultimate.DATA.containsKey(sp.getUUID()) || sp.isCreative() || sp.isSpectator())) continue;
             trueDamage(le);
+            for (ServerPlayer o : dl.players()) // the sovereign of the domain drains life (up to 3 hearts per pulse)
+                if (Ultimate.DATA.containsKey(o.getUUID()) && healed.merge(o.getUUID(), 1, Integer::sum) <= 6) o.heal(1.0F);
+            dl.sendParticles(ParticleTypes.SWEEP_ATTACK, le.getX(), le.getY() + le.getBbHeight() / 2, le.getZ(), 1, 0.3, 0.3, 0.3, 0);
+            dl.playSound(null, le.blockPosition(), SoundEvents.PLAYER_ATTACK_SWEEP, SoundSource.HOSTILE, 0.6F, 0.6F);
         }
     }
 
@@ -480,13 +538,13 @@ public final class UltSkills {
         p.swing(InteractionHand.MAIN_HAND, true);
         l.playSound(null, p.blockPosition(), SoundEvents.ENDER_DRAGON_GROWL, SoundSource.PLAYERS, 1.5F, 0.7F);
         ReaperEvents.say(p, "World Destruction");
-        double[] lines = {-5, -3.33, -1.67, 0, 1.67, 3.33, 5};
+        double[] lines = {-6, -4.5, -3, -1.5, 0, 1.5, 3, 4.5, 6};
         int rayTicks = 12 * sf, waitTicks = 16 * sf;
         int[] age = {0};
         TASKS.add(() -> {
             int a = age[0]++;
             if (a < rayTicks) { // purple rays sweep out to 15 blocks
-                double from = 15.0 * a / rayTicks, to = 15.0 * (a + 1) / rayTicks;
+                double from = 18.0 * a / rayTicks, to = 18.0 * (a + 1) / rayTicks;
                 for (double b : lines)
                     for (double x = from; x < to; x += 0.5) {
                         Vec3 at = o.add(f.scale(x)).add(r.scale(b)).add(0, 0.3, 0);
@@ -502,15 +560,19 @@ public final class UltSkills {
             if (a < rayTicks + waitTicks) { // the area glows before it blows up
                 if (a % 4 == 0)
                     for (double b : lines) {
-                        Vec3 at = o.add(f.scale(1 + RND.nextDouble() * 14)).add(r.scale(b + (RND.nextDouble() - 0.5))).add(0, 0.2, 0);
+                        Vec3 at = o.add(f.scale(1 + RND.nextDouble() * 17)).add(r.scale(b + (RND.nextDouble() - 0.5))).add(0, 0.2, 0);
                         l.sendParticles(ParticleTypes.PORTAL, at.x, at.y + 0.5, at.z, 6, 0.4, 0.6, 0.4, 0.3);
                     }
                 return false;
             }
-            for (LivingEntity t : inRegion(l, p, o, f, r)) hit(p, t, 40.0F); // explosion: 20 hearts
+            for (LivingEntity t : inRegion(l, p, o, f, r)) { // explosion: 20 hearts, then fire and wither
+                hit(p, t, 40.0F);
+                t.setSecondsOnFire(8);
+                t.addEffect(new MobEffectInstance(MobEffects.WITHER, 100, 1));
+            }
             boolean destroy = l.dimension() != Ultimate.DOMAIN;
-            for (double x : new double[]{2.5, 5.5, 8.5, 11.5, 14.5})
-                for (double b : new double[]{-4, -2, 0, 2, 4}) {
+            for (double x : new double[]{2.5, 5.5, 8.5, 11.5, 14.5, 17.5})
+                for (double b : new double[]{-5, -2.5, 0, 2.5, 5}) {
                     Vec3 c = o.add(f.scale(x)).add(r.scale(b)).add(0, 0.5, 0);
                     l.sendParticles(ParticleTypes.EXPLOSION, c.x, c.y, c.z, 2, 0.8, 0.8, 0.8, 0);
                     if (destroy) {
@@ -525,7 +587,15 @@ public final class UltSkills {
                                 }
                     }
                 }
-            Vec3 mid = o.add(f.scale(8));
+            for (int i = 0; i < 5; i++) {
+                net.minecraft.world.entity.LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(l);
+                if (bolt == null) continue;
+                Vec3 bc = o.add(f.scale(3 + i * 3)).add(r.scale(i % 2 == 0 ? 3 : -3));
+                bolt.moveTo(bc.x, bc.y, bc.z);
+                bolt.setVisualOnly(true);
+                l.addFreshEntity(bolt);
+            }
+            Vec3 mid = o.add(f.scale(9));
             l.sendParticles(ParticleTypes.EXPLOSION_EMITTER, mid.x, mid.y + 1, mid.z, 6, 4, 1, 4, 0);
             l.playSound(null, BlockPos.containing(mid), SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 4.0F, 0.6F);
             return true;
@@ -533,11 +603,11 @@ public final class UltSkills {
     }
 
     private static List<LivingEntity> inRegion(ServerLevel l, ServerPlayer p, Vec3 o, Vec3 f, Vec3 r) {
-        return l.getEntitiesOfClass(LivingEntity.class, new AABB(o.x - 17, o.y - 4, o.z - 17, o.x + 17, o.y + 7, o.z + 17), x -> {
+        return l.getEntitiesOfClass(LivingEntity.class, new AABB(o.x - 21, o.y - 4, o.z - 21, o.x + 21, o.y + 7, o.z + 21), x -> {
             if (!valid(p, x)) return false;
             Vec3 rel = x.getBoundingBox().getCenter().subtract(o);
             double a = rel.dot(f), b = rel.dot(r);
-            return a >= -1 && a <= 15 && Math.abs(b) <= 5 && rel.y >= -3 && rel.y <= 6;
+            return a >= -1 && a <= 18 && Math.abs(b) <= 6 && rel.y >= -3 && rel.y <= 6;
         });
     }
 
@@ -550,8 +620,13 @@ public final class UltSkills {
         d.m1 = 0;
         ReaperEvents.setTele(p, false);
         p.getAbilities().mayfly = true;
+        p.getAbilities().setFlyingSpeed(0.12F); // a dragon is fast in the air
         p.onUpdateAbilities();
         ServerLevel l = p.serverLevel();
+        for (LivingEntity t : l.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(14), x -> valid(p, x))) { // the roar
+            t.addEffect(new MobEffectInstance(MobEffects.MOVEMENT_SLOWDOWN, 60, 3));
+            t.addEffect(new MobEffectInstance(MobEffects.WEAKNESS, 100, 1));
+        }
         l.playSound(null, p.blockPosition(), SoundEvents.ENDER_DRAGON_GROWL, SoundSource.PLAYERS, 3.0F, 0.6F);
         l.sendParticles(ParticleTypes.DRAGON_BREATH, p.getX(), p.getY() + 1, p.getZ(), 120, 1.0, 1.0, 1.0, 0.08);
         ReaperEvents.say(p, "Dragon Return: M1 claws, Primary breath, Shift+Primary tail, Secondary bite, Shift+Secondary human form");
@@ -617,6 +692,7 @@ public final class UltSkills {
                 }
                 if (best != null) {
                     hit(p, best, 16.0F); // 8 hearts
+                    p.heal(6.0F);
                     l.sendParticles(ParticleTypes.CRIT, best.getX(), best.getY() + best.getBbHeight() / 2, best.getZ(), 20, 0.3, 0.4, 0.3, 0.2);
                 }
                 l.playSound(null, p.blockPosition(), SoundEvents.PLAYER_ATTACK_CRIT, SoundSource.PLAYERS, 1.5F, 0.5F);
@@ -642,6 +718,7 @@ public final class UltSkills {
             for (LivingEntity t : c.l.getEntitiesOfClass(LivingEntity.class, box, x -> x.isAlive() && !x.getUUID().equals(c.owner) && !(x instanceof ArmorStand))) {
                 t.invulnerableTime = 0;
                 t.hurt(src, 10.0F); // 5 hearts per hit
+                t.addEffect(new MobEffectInstance(MobEffects.WITHER, 60, 0));
             }
         }
         return false;
@@ -655,7 +732,7 @@ public final class UltSkills {
         Vec3 eye = p.getEyePosition(), look = p.getLookAngle();
         BlockHitResult r = l.clip(new ClipContext(eye, eye.add(look.scale(14)), ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, p));
         Vec3 c = r.getType() == HitResult.Type.MISS ? eye.add(look.scale(14)) : r.getLocation().subtract(look.scale(0.8));
-        int dur = Ultimate.slowT(p, 120);
+        int dur = Ultimate.slowT(p, 160);
         int[] age = {0};
         p.swing(InteractionHand.MAIN_HAND, true);
         l.playSound(null, BlockPos.containing(c), SoundEvents.END_PORTAL_SPAWN, SoundSource.PLAYERS, 2.0F, 0.5F);
@@ -665,7 +742,7 @@ public final class UltSkills {
             if (a >= dur) {
                 l.sendParticles(ParticleTypes.EXPLOSION_EMITTER, c.x, c.y, c.z, 3, 1.5, 1.5, 1.5, 0);
                 l.playSound(null, BlockPos.containing(c), SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 4.0F, 0.5F);
-                for (LivingEntity x : l.getEntitiesOfClass(LivingEntity.class, new AABB(c.x - 6, c.y - 6, c.z - 6, c.x + 6, c.y + 6, c.z + 6), y -> valid(p, y))) hit(p, x, 20.0F);
+                for (LivingEntity x : l.getEntitiesOfClass(LivingEntity.class, new AABB(c.x - 10, c.y - 10, c.z - 10, c.x + 10, c.y + 10, c.z + 10), y -> valid(p, y))) hit(p, x, 30.0F);
                 return true;
             }
             for (int i = 0; i < 14; i++) {
@@ -673,10 +750,10 @@ public final class UltSkills {
                 l.sendParticles(new DustParticleOptions(new Vector3f(0.05F, 0.0F, 0.12F), 2.2F), c.x + Math.cos(ang) * rad, c.y + Math.sin(a * 0.2 + i) * 0.6, c.z + Math.sin(ang) * rad, 1, 0, 0, 0, 0);
             }
             l.sendParticles(ParticleTypes.REVERSE_PORTAL, c.x, c.y, c.z, 6, 0.4, 0.4, 0.4, 0.3);
-            for (LivingEntity x : l.getEntitiesOfClass(LivingEntity.class, new AABB(c.x - 12, c.y - 12, c.z - 12, c.x + 12, c.y + 12, c.z + 12), y -> valid(p, y))) {
+            for (LivingEntity x : l.getEntitiesOfClass(LivingEntity.class, new AABB(c.x - 16, c.y - 16, c.z - 16, c.x + 16, c.y + 16, c.z + 16), y -> valid(p, y))) {
                 Vec3 to = c.subtract(x.position().add(0, x.getBbHeight() / 2, 0));
-                if (to.length() > 0.6) { x.setDeltaMovement(x.getDeltaMovement().scale(0.6).add(to.normalize().scale(0.35))); x.hurtMarked = true; x.fallDistance = 0; }
-                if (a % 10 == 0 && to.length() < 3.5) hit(p, x, 4.0F);
+                if (to.length() > 0.6) { x.setDeltaMovement(x.getDeltaMovement().scale(0.6).add(to.normalize().scale(0.5))); x.hurtMarked = true; x.fallDistance = 0; }
+                if (a % 10 == 0 && to.length() < 3.5) { hit(p, x, 4.0F); x.addEffect(new MobEffectInstance(MobEffects.WITHER, 60, 1)); }
             }
             return false;
         });
@@ -700,7 +777,16 @@ public final class UltSkills {
             for (LivingEntity x : l.getEntitiesOfClass(LivingEntity.class, new AABB(pt.x - 1.5, pt.y - 1.5, pt.z - 1.5, pt.x + 1.5, pt.y + 1.5, pt.z + 1.5), y -> valid(p, y)))
                 if (done.add(x.getUUID())) hit(p, x, 8.0F);
         }
+        final Vec3 origin = from;
+        later(20, () -> { // the shadow you left behind explodes
+            l.sendParticles(ParticleTypes.EXPLOSION, origin.x, origin.y + 1, origin.z, 4, 1, 0.6, 1, 0);
+            l.sendParticles(ParticleTypes.REVERSE_PORTAL, origin.x, origin.y + 1, origin.z, 40, 0.6, 0.8, 0.6, 0.2);
+            l.playSound(null, BlockPos.containing(origin), SoundEvents.GENERIC_EXPLODE, SoundSource.PLAYERS, 1.5F, 1.4F);
+            for (LivingEntity x : l.getEntitiesOfClass(LivingEntity.class, new AABB(origin.x - 3, origin.y - 2, origin.z - 3, origin.x + 3, origin.y + 3, origin.z + 3), y -> valid(p, y))) hit(p, x, 10.0F);
+        });
         p.teleportTo(dest.x, dest.y, dest.z);
+        for (LivingEntity x : l.getEntitiesOfClass(LivingEntity.class, new AABB(dest.x - 4, dest.y - 2, dest.z - 4, dest.x + 4, dest.y + 3, dest.z + 4), y -> valid(p, y))) hit(p, x, 12.0F);
+        l.sendParticles(ParticleTypes.SWEEP_ATTACK, dest.x, dest.y + 1, dest.z, 8, 1.5, 0.5, 1.5, 0);
         p.addEffect(new MobEffectInstance(MobEffects.DAMAGE_RESISTANCE, 20, 4, false, false));
         l.playSound(null, p.blockPosition(), SoundEvents.ENDERMAN_TELEPORT, SoundSource.PLAYERS, 1.5F, 0.5F);
         ReaperEvents.say(p, "Shadow Step");
@@ -710,13 +796,13 @@ public final class UltSkills {
         if (!Ultimate.ready(p, d, 14) || !ReaperEvents.spend(p, 1500)) return;
         Ultimate.cd(p, d, 14, 1800);
         ServerLevel l = p.serverLevel();
-        d.eclipseEnd = l.getGameTime() + 300;
+        d.eclipseEnd = l.getGameTime() + 400;
         l.playSound(null, p.blockPosition(), SoundEvents.WITHER_AMBIENT, SoundSource.PLAYERS, 3.0F, 0.4F);
-        ReaperEvents.say(p, "Eclipse: darkness falls (15 s)");
+        ReaperEvents.say(p, "Eclipse: darkness falls (20 s, 40% lifesteal)");
         int[] age = {0};
         TASKS.add(() -> {
             int a = age[0]++;
-            if (a >= 300 || !p.isAlive() || p.level() != l) return true;
+            if (a >= 400 || !p.isAlive() || p.level() != l) return true;
             for (int i = 0; i < 12; i++)
                 l.sendParticles(ParticleTypes.SQUID_INK, p.getX() + (RND.nextDouble() - 0.5) * 24, p.getY() + RND.nextDouble() * 8, p.getZ() + (RND.nextDouble() - 0.5) * 24, 1, 0, -0.1, 0, 0.02);
             if (a % 10 == 0) {
@@ -726,11 +812,20 @@ public final class UltSkills {
                     x.addEffect(x instanceof net.minecraft.world.entity.player.Player ? new MobEffectInstance(MobEffects.DARKNESS, 60, 0) : new MobEffectInstance(MobEffects.BLINDNESS, 40, 0));
                 }
             }
+            if (a % 20 == 5) { // lightning from the dark
+                List<LivingEntity> fs = l.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(20), y -> valid(p, y));
+                if (!fs.isEmpty()) {
+                    LivingEntity t = fs.get(RND.nextInt(fs.size()));
+                    net.minecraft.world.entity.LightningBolt bolt = EntityType.LIGHTNING_BOLT.create(l);
+                    if (bolt != null) { bolt.moveTo(t.getX(), t.getY(), t.getZ()); bolt.setVisualOnly(true); l.addFreshEntity(bolt); }
+                    hit(p, t, 4.0F);
+                }
+            }
             return false;
         });
     }
 
-    /** During the Eclipse the Void Sovereign heals for 30 percent of the damage he deals. */
+    /** During the Eclipse the Void Sovereign heals for 40 percent of the damage he deals. */
     /** The Sword of the Seven Worlds: Wither II, lifesteal and an execution under 15 percent health. */
     @SubscribeEvent
     public static void swordHit(LivingHurtEvent e) {
@@ -748,7 +843,7 @@ public final class UltSkills {
     public static void lifesteal(LivingHurtEvent e) {
         if (!(e.getSource().getEntity() instanceof ServerPlayer sp)) return;
         Ultimate.Data d = Ultimate.data(sp);
-        if (d != null && d.eclipseEnd > sp.level().getGameTime()) sp.heal(e.getAmount() * 0.3F);
+        if (d != null && d.eclipseEnd > sp.level().getGameTime()) sp.heal(e.getAmount() * 0.4F);
     }
 
     static void reaping(ServerPlayer p, Ultimate.Data d) {
@@ -757,12 +852,13 @@ public final class UltSkills {
         ServerLevel l = p.serverLevel();
         p.swing(InteractionHand.MAIN_HAND, true);
         int kills = 0;
-        for (LivingEntity x : l.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(10), y -> valid(p, y) && y.distanceTo(p) <= 10)) {
+        for (LivingEntity x : l.getEntitiesOfClass(LivingEntity.class, p.getBoundingBox().inflate(14), y -> valid(p, y) && y.distanceTo(p) <= 14)) {
             boolean boss = x instanceof net.minecraft.world.entity.boss.enderdragon.EnderDragon || x instanceof net.minecraft.world.entity.boss.wither.WitherBoss;
             boolean pl = x instanceof net.minecraft.world.entity.player.Player;
-            if (!boss && !pl && x.getHealth() < x.getMaxHealth() * 0.35F) { // execution
+            if (!boss && !pl && x.getHealth() < x.getMaxHealth() * 0.40F) { // execution
                 x.hurt(x.damageSources().genericKill(), Float.MAX_VALUE);
                 kills++;
+                p.heal(6.0F);
             } else hit(p, x, boss || pl ? Math.max(10.0F, x.getMaxHealth() * 0.3F) : 20.0F);
         }
         if (kills > 0) ReaperEvents.setSouls(p, ReaperEvents.souls(p) + 50 * kills);

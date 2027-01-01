@@ -4,17 +4,22 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
 
-/** Creator mode, Shift + Primary: press 1-5 to create something. The game keeps running. */
+/** Creator mode, Shift + Primary: press a number to create something. 9 turns the page. The game keeps running. */
 public final class CreatorMenu extends Screen {
-    private static final String[] LINES = {
-            "1  Creator Bridge: a 30 block bridge ahead (150 souls)",
-            "2  Creator Tower: a tower that lifts you up 20 blocks (100 souls)",
-            "3  Creator Shield: 10 extra hearts for 60 s (200 souls)",
+    private static final String[][] PAGES = {{
+            "1  Creator Bridge: a 40 block bridge ahead (150 souls)",
+            "2  Creator Tower: lifts you up 30 blocks (100 souls)",
+            "3  Creator Shield: 20 extra hearts for 60 s (200 souls)",
             "4  Restore: full health and cures bad effects (300 souls)",
             "5  Sunrise: morning and clear weather (400 souls)",
             "6  Creator Fortress: a shelter of blocks around you for 60 s (250 souls)",
             "7  Creator Guards: three iron golems fight for you for 90 s (500 souls)",
-            "8  Creator Feast: full hunger and regeneration (100 souls)"};
+            "8  Creator Feast: full hunger and regeneration (100 souls)"}, {
+            "1  Create Sun: a burning sun 12 blocks up, burns enemies for 15 s (700 souls)",
+            "2  Create Storm: lightning strikes your enemies for 10 s (800 souls)",
+            "3  Create Mountain: a stone mountain rises ahead and throws enemies up (400 souls)",
+            "4  Create Life: plants grow, animals appear, allies are healed (500 souls)"}};
+    private int page;
 
     CreatorMenu() { super(Component.literal("Creator Menu")); }
 
@@ -22,9 +27,10 @@ public final class CreatorMenu extends Screen {
 
     @Override
     public boolean keyPressed(int key, int scan, int mods) {
-        int n = key >= 49 && key <= 56 ? key - 48 : key >= 321 && key <= 328 ? key - 320 : 0;
-        if (n > 0) {
-            ReaperMod.CHANNEL.sendToServer(new ReaperMod.UKey(10 + n));
+        int n = key >= 49 && key <= 57 ? key - 48 : key >= 321 && key <= 329 ? key - 320 : 0;
+        if (n == 9) { page ^= 1; return true; }
+        if (n > 0 && n <= PAGES[page].length) {
+            ReaperMod.CHANNEL.sendToServer(new ReaperMod.UKey(10 + page * 8 + n));
             onClose();
             return true;
         }
@@ -33,10 +39,11 @@ public final class CreatorMenu extends Screen {
 
     @Override
     public void render(GuiGraphics g, int mx, int my, float partial) {
-        int w = 400, h = 18 + LINES.length * 12 + 8, x = width / 2 - w / 2, y = height / 2 - h - 20;
-        g.fill(x - 2, y - 2, x + w + 2, y + h + 2, 0xFF000000);
-        g.fill(x, y, x + w, y + h, 0xDD1A1030);
-        g.drawCenteredString(font, "Creator Menu (Esc to close)", width / 2, y + 5, 0xC080FF);
-        for (int i = 0; i < LINES.length; i++) g.drawString(font, LINES[i], x + 10, y + 20 + i * 12, 0xFFFFFF);
+        String[] lines = PAGES[page];
+        int w = 440, h = 34 + lines.length * 12 + 8, x = width / 2 - w / 2, y = height / 2 - h - 20;
+        g.fill(x - 2, y - 2, x + w + 2, y + h + 2, 0xFFFFD060);
+        g.fill(x, y, x + w, y + h, 0xEE1A1030);
+        g.drawCenteredString(font, "CREATOR MENU  -  page " + (page + 1) + "/2   [9] next page   (Esc to close)", width / 2, y + 5, 0xFFD060);
+        for (int i = 0; i < lines.length; i++) g.drawString(font, lines[i], x + 10, y + 22 + i * 12, 0xFFFFFF);
     }
 }

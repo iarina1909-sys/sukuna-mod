@@ -48,7 +48,7 @@ public final class Ultimate {
         long dragonEnd, jawUntil, eclipseEnd;
         int form = 1, mode, m1, lastFlags = -1;
         boolean dragon, dmgOn = true;
-        final long[] cd = new long[16];
+        final long[] cd = new long[24];
         final ArrayDeque<Snap> hist = new ArrayDeque<>();
         UltSkills.Domain domain;
     }
@@ -80,7 +80,8 @@ public final class Ultimate {
 
     static int flags(ServerPlayer p, Data d) {
         long now = p.level().getGameTime();
-        return 1 | (d.dragon ? 2 : 0) | (now < d.jawUntil ? 4 : 0) | (d.form == 2 ? 8 : 0);
+        return 1 | (d.dragon ? 2 : 0) | (now < d.jawUntil ? 4 : 0) | (d.form == 2 ? 8 : 0)
+                | (d.form == 1 && d.mode == 0 ? 16 : 0) | (d.form == 2 && d.mode == 1 ? 32 : 0);
     }
 
     // ------------------------------------------------------------------ start / end
@@ -178,7 +179,7 @@ public final class Ultimate {
         ReaperMod.UState s;
         if (d == null) s = new ReaperMod.UState(false, 0, 0, 0, false, false, false, 0, 0, 0, 0);
         else {
-            int[] c = d.form == 2 ? new int[]{rem(p, d, 12), rem(p, d, 13), rem(p, d, 14), rem(p, d, 15)}
+            int[] c = d.form == 2 ? (d.mode == 0 ? new int[]{rem(p, d, 12), rem(p, d, 13), rem(p, d, 14), rem(p, d, 15)} : new int[]{rem(p, d, 16), rem(p, d, 17), rem(p, d, 18), rem(p, d, 19)})
                     : d.mode == 0 ? new int[]{rem(p, d, 0), rem(p, d, 1), rem(p, d, 2), rem(p, d, 3)}
                     : new int[]{rem(p, d, 4), rem(p, d, 5), rem(p, d, 6), 0};
             s = new ReaperMod.UState(true, d.form, d.mode, d.m1, d.dragon, p.level().dimension() == DOMAIN, d.dmgOn, c[0], c[1], c[2], c[3]);
@@ -193,10 +194,15 @@ public final class Ultimate {
         switch (kind) {
             case 4 -> { d.dmgOn = !d.dmgOn; ReaperEvents.say(p, "Domain damage: " + (d.dmgOn ? "ON" : "OFF")); ReaperEvents.sync(p); return; }
             case 5 -> {
-                if (d.form == 2) return;
                 if (d.dragon) { ReaperEvents.say(p, "Return to the human form first"); return; }
                 d.mode ^= 1;
-                ReaperEvents.say(p, d.mode == 0 ? "Mode: CREATOR" : "Mode: DESTRUCTIVE / DEATH");
+                String mn = d.form == 2 ? (d.mode == 0 ? "VOID" : "SHADOW MONARCH") : (d.mode == 0 ? "CREATOR" : "DESTRUCTIVE / DEATH");
+                ReaperEvents.say(p, "Mode: " + mn);
+                p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitlesAnimationPacket(4, 22, 8));
+                p.connection.send(new net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket(net.minecraft.network.chat.Component.literal(mn)
+                        .withStyle(d.form == 2 ? (d.mode == 0 ? net.minecraft.ChatFormatting.AQUA : net.minecraft.ChatFormatting.DARK_PURPLE) : (d.mode == 0 ? net.minecraft.ChatFormatting.GOLD : net.minecraft.ChatFormatting.DARK_RED), net.minecraft.ChatFormatting.BOLD)));
+                p.serverLevel().playSound(null, p.blockPosition(), SoundEvents.BEACON_POWER_SELECT, SoundSource.PLAYERS, 1.5F, d.mode == 0 ? 1.4F : 0.6F);
+                p.serverLevel().sendParticles(d.mode == 0 ? ParticleTypes.END_ROD : ParticleTypes.SOUL_FIRE_FLAME, p.getX(), p.getY() + 1, p.getZ(), 60, 0.6, 1.0, 0.6, 0.15);
                 ReaperEvents.sync(p);
                 return;
             }
@@ -204,14 +210,24 @@ public final class Ultimate {
             case 7 -> { UltSkills.claw(p, d); return; }
             default -> { }
         }
-        if (kind >= 10 && kind <= 20) { if (d.form == 1 && d.mode == 0 && !d.dragon) UltSkills.menu(p, d, kind - 10); return; }
+        if (kind >= 10 && kind <= 30) { if (d.form == 1 && d.mode == 0 && !d.dragon) UltSkills.menu(p, d, kind - 10); return; }
         if (d.form == 2) {
-            switch (kind) {
-                case 0 -> UltSkills.rift(p, d);
-                case 1 -> UltSkills.shadowStep(p, d);
-                case 2 -> UltSkills.eclipse(p, d);
-                case 3 -> UltSkills.reaping(p, d);
-                default -> { }
+            if (d.mode == 0) {
+                switch (kind) {
+                    case 0 -> UltSkills.rift(p, d);
+                    case 1 -> UltSkills.shadowStep(p, d);
+                    case 2 -> UltSkills.eclipse(p, d);
+                    case 3 -> UltSkills.reaping(p, d);
+                    default -> { }
+                }
+            } else {
+                switch (kind) {
+                    case 0 -> UltSkills2.army(p, d);
+                    case 1 -> UltSkills2.timeStop(p, d);
+                    case 2 -> UltSkills2.blades(p, d);
+                    case 3 -> UltSkills2.arise(p, d);
+                    default -> { }
+                }
             }
             ReaperEvents.sync(p);
             return;
@@ -278,17 +294,23 @@ public final class Ultimate {
             if (d.form == 2) {
                 l.sendParticles(ParticleTypes.REVERSE_PORTAL, p.getX(), p.getY() + 1.0, p.getZ(), 4, 0.5, 0.9, 0.5, 0.05);
                 l.sendParticles(ParticleTypes.END_ROD, p.getX(), p.getY() + 0.1, p.getZ(), 1, 0.5, 0.05, 0.5, 0.01);
+            } else if (d.mode == 0) { // the Creator: golden light instead of dark flames
+                l.sendParticles(ParticleTypes.END_ROD, p.getX(), p.getY() + 0.1, p.getZ(), 3, 0.5, 0.05, 0.5, 0.02);
+                l.sendParticles(ParticleTypes.ENCHANT, p.getX(), p.getY() + 1.6, p.getZ(), 5, 0.7, 0.9, 0.7, 0.4);
+                l.sendParticles(new net.minecraft.core.particles.DustParticleOptions(new org.joml.Vector3f(1.0F, 0.85F, 0.3F), 1.5F), p.getX(), p.getY() + 1.0, p.getZ(), 2, 0.5, 0.9, 0.5, 0);
             } else {
                 l.sendParticles(ParticleTypes.SOUL_FIRE_FLAME, p.getX(), p.getY() + 0.1, p.getZ(), 3, 0.5, 0.05, 0.5, 0.02);
                 l.sendParticles(ParticleTypes.LARGE_SMOKE, p.getX(), p.getY() + 1.0, p.getZ(), 2, 0.5, 0.8, 0.5, 0.01);
             }
         }
         p.fallDistance = 0;
+        if (d.form == 1 && d.mode == 0 && t % 40 == 0) // a pillar of creation light
+            for (int y = 0; y < 26; y++) l.sendParticles(ParticleTypes.END_ROD, p.getX(), p.getY() + y, p.getZ(), 1, 0.15, 0, 0.15, 0);
         double ph = t * 0.07; // magic circle under the feet and orbiting souls
         if (t % 2 == 0) {
-            net.minecraft.core.particles.ParticleOptions col = d.form == 2
-                    ? new net.minecraft.core.particles.DustParticleOptions(new org.joml.Vector3f(0.3F, 0.9F, 1.0F), 1.2F)
-                    : new net.minecraft.core.particles.DustParticleOptions(new org.joml.Vector3f(0.9F, 0.1F, 0.2F), 1.2F);
+            float[] cc = d.form == 2 ? (d.mode == 1 ? new float[]{0.6F, 0.15F, 1.0F} : new float[]{0.3F, 0.9F, 1.0F})
+                    : (d.mode == 0 ? new float[]{1.0F, 0.8F, 0.2F} : new float[]{0.9F, 0.1F, 0.2F});
+            net.minecraft.core.particles.ParticleOptions col = new net.minecraft.core.particles.DustParticleOptions(new org.joml.Vector3f(cc[0], cc[1], cc[2]), 1.2F);
             for (int i = 0; i < 18; i++) {
                 double a = ph + i * Math.PI / 9;
                 l.sendParticles(col, p.getX() + Math.cos(a) * 2.2, p.getY() + 0.05, p.getZ() + Math.sin(a) * 2.2, 1, 0, 0, 0, 0);
