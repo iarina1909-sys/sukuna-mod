@@ -1,0 +1,5 @@
+{
+ "type": "origins:simple",
+ "name": "Sword of Extermination",
+ "description": "You get the Sword of Extermination (20 damage, cannot break). Primary key: a wide slash for 12 hearts (18 to the undead) that also strips the good effects of what it hits. 8 s cooldown."
+}

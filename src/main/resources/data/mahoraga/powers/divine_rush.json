@@ -1,0 +1,5 @@
+{
+ "type": "origins:simple",
+ "name": "Divine Rush",
+ "description": "Shift + Primary key: a fast charge that hurts everything on the way for 5 hearts. 10 s cooldown."
+}

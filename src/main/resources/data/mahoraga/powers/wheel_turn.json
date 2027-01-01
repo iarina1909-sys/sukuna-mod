@@ -1,0 +1,5 @@
+{
+ "type": "origins:simple",
+ "name": "Wheel Turn",
+ "description": "Secondary key: instantly completes the adaptation to the last damage you took and heals 8 hearts. 60 s cooldown. Shift + Secondary key shows what the wheel has adapted to."
+}

@@ -17,13 +17,13 @@ jobs:
       - run: gradle build --stacktrace
       - uses: actions/upload-artifact@v4
         with:
-          name: reaper-jar
+          name: mahoraga-jar
           path: build/libs/*.jar
       - name: Check jar contents
-        run: unzip -l build/libs/*.jar | grep -E 'META-INF/mods.toml|pack.mcmeta|com/reaper/ReaperMod.class'
+        run: unzip -l build/libs/*.jar | grep -E 'META-INF/mods.toml|pack.mcmeta|com/mahoraga/MahoragaMod.class'
       - name: Publish jar
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh release delete reaper --yes --cleanup-tag || true
-          gh release create reaper build/libs/*.jar --latest=false --title "Reaper origin mod (Forge 1.20.1)" --notes "Download the .jar below" --target "$GITHUB_SHA"
+          gh release delete mahoraga --yes --cleanup-tag || true
+          gh release create mahoraga build/libs/*.jar --latest=false --title "Mahoraga origin mod (Forge 1.20.1)" --notes "Download the .jar below" --target "$GITHUB_SHA"

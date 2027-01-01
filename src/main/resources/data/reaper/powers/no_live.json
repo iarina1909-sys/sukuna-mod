@@ -1,5 +1,0 @@
-{
- "type": "origins:simple",
- "name": "No Live",
- "description": "Hostile mobs stay neutral until you hit them. Golems are hostile to you."
-}

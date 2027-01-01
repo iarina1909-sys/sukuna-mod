@@ -1,0 +1,10 @@
+{
+ "type": "origins:attribute",
+ "name": "Heavy Body",
+ "description": "A general made of divine power is slow: you walk 15 percent slower.",
+ "modifier": {
+  "attribute": "minecraft:generic.movement_speed",
+  "operation": "multiply_base",
+  "value": -0.15
+ }
+}

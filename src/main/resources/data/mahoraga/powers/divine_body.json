@@ -1,0 +1,10 @@
+{
+ "type": "origins:attribute",
+ "name": "Divine Body",
+ "description": "You have 20 hearts, Strength II and Resistance I.",
+ "modifier": {
+  "attribute": "minecraft:generic.max_health",
+  "operation": "addition",
+  "value": 20.0
+ }
+}
