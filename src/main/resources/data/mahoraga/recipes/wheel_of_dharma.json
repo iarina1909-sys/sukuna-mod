@@ -1,0 +1,22 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "pattern": [
+  "GNG",
+  "NCN",
+  "GNG"
+ ],
+ "key": {
+  "G": {
+   "item": "minecraft:gold_block"
+  },
+  "N": {
+   "item": "minecraft:nether_star"
+  },
+  "C": {
+   "item": "minecraft:netherite_block"
+  }
+ },
+ "result": {
+  "item": "mahoraga:wheel_of_dharma"
+ }
+}

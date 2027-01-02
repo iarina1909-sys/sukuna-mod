@@ -1,0 +1,5 @@
+{
+ "type": "origins:simple",
+ "name": "Modes",
+ "description": "Switch modes with the Save Toolbar key. Base form: Divine General, Exterminator, Wheel. Awakened forms: 2 modes each. Every mode has 4 skills on Primary, Shift+Primary, Secondary and Shift+Secondary."
+}

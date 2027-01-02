@@ -1,0 +1,22 @@
+{
+ "type": "minecraft:crafting_shaped",
+ "pattern": [
+  "WNW",
+  "NHN",
+  "WNW"
+ ],
+ "key": {
+  "W": {
+   "item": "minecraft:netherite_block"
+  },
+  "N": {
+   "item": "minecraft:nether_star"
+  },
+  "H": {
+   "item": "mahoraga:wheel_of_dharma"
+  }
+ },
+ "result": {
+  "item": "mahoraga:heart_of_extermination"
+ }
+}

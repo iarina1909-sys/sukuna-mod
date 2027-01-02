@@ -1,5 +1,5 @@
 {
  "type": "origins:simple",
  "name": "Adaptation (Wheel of the Dharma)",
- "description": "Every kind of damage is adapted to. The first hit of a new kind hurts 25 percent more, the second 40 percent less, the third 75 percent less, and from the fourth hit on that damage does nothing. Every step turns the wheel above your head, a completed adaptation heals you by 10 hearts. The wheel remembers even after death."
+ "description": "Every kind of damage is learned gradually: each hit fills that kind's bar and weakens it, at 100% it does nothing. Poisons and effects are learned too. At each quarter the wheel above your head clicks, a completed adaptation heals 10 hearts. Hitting an enemy type you are fully adapted to hurts it more. The wheel remembers even after death."
 }

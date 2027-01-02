@@ -1,12 +1,11 @@
 {
  "powers": [
   "mahoraga:adaptation",
+  "mahoraga:modes",
+  "mahoraga:awakenings",
+  "mahoraga:sword",
   "mahoraga:divine_body",
   "mahoraga:heavy_body",
-  "mahoraga:unadapted",
-  "mahoraga:extermination",
-  "mahoraga:divine_rush",
-  "mahoraga:wheel_turn",
   "mahoraga:marker"
  ],
  "icon": {
@@ -15,5 +14,5 @@
  "order": 120,
  "impact": 3,
  "name": "Mahoraga",
- "description": "The Divine General, the strongest shikigami. Whatever hurts you once, you adapt to, until nothing of it works on you any more."
+ "description": "The Divine General, the strongest shikigami. Whatever hurts you, you adapt to, until nothing of it works on you. Three modes, and two awakenings."
 }

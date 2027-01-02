@@ -27,6 +27,8 @@ import net.minecraftforge.fml.common.Mod;
 import org.joml.Matrix3f;
 import org.joml.Matrix4f;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
@@ -34,17 +36,19 @@ import java.util.concurrent.ConcurrentHashMap;
 /** Client side of Mahoraga: keys, HUD and the wheel above the head. */
 public final class MahoragaClient {
     static boolean active;
-    static int c0, c1, c2, kinds, turns;
-    static final Map<UUID, Integer> WHEEL = new ConcurrentHashMap<>();
+    static int c0, c1, c2, c3, kinds, form, mode;
+    static List<String> names = new ArrayList<>();
+    static List<Integer> pcts = new ArrayList<>();
+    static final Map<UUID, int[]> WHEEL = new ConcurrentHashMap<>();
     private static final Map<UUID, Float> ANGLE = new ConcurrentHashMap<>();
     static final ResourceLocation TEX = new ResourceLocation("mahoraga", "textures/entity/wheel.png");
 
     static void accept(MahoragaMod.State s) {
-        active = s.active(); c0 = s.c0(); c1 = s.c1(); c2 = s.c2(); kinds = s.kinds(); turns = s.turns();
+        active = s.active(); form = Math.max(0, Math.min(2, s.form())); mode = s.mode(); c0 = s.c0(); c1 = s.c1(); c2 = s.c2(); c3 = s.c3(); kinds = s.kinds(); names = s.names(); pcts = s.pcts();
     }
 
     static void accept(MahoragaMod.Wheel w) {
-        if (w.turns() <= 0) { WHEEL.remove(w.id()); ANGLE.remove(w.id()); } else WHEEL.put(w.id(), w.turns() - 1);
+        if (w.turns() <= 0) { WHEEL.remove(w.id()); ANGLE.remove(w.id()); } else WHEEL.put(w.id(), new int[]{w.turns() - 1, w.form()});
     }
 
     /** Origins' Primary / Secondary skill keys, found by name. */
@@ -70,6 +74,7 @@ public final class MahoragaClient {
             KeyMapping pr = find("primary_active"), se = find("secondary_active");
             if (pr != null && pr.matches(e.getKey(), e.getScanCode())) send(shift ? 1 : 0);
             if (se != null && se.matches(e.getKey(), e.getScanCode())) send(shift ? 3 : 2);
+            if (!shift && mc.options.keySaveHotbarActivator.matches(e.getKey(), e.getScanCode())) send(5); // switch mode
         }
 
         @SubscribeEvent
@@ -88,6 +93,7 @@ public final class MahoragaClient {
             if (c0 > 0) c0--;
             if (c1 > 0) c1--;
             if (c2 > 0) c2--;
+            if (c3 > 0) c3--;
         }
     }
 
@@ -113,13 +119,27 @@ public final class MahoragaClient {
     static void hud(GuiGraphics g, int width, int height) {
         Minecraft mc = Minecraft.getInstance();
         if (!active || mc.player == null || mc.options.hideGui) return;
-        String pk = keyName(find("primary_active")), sk = keyName(find("secondary_active"));
-        int y = height - 44;
-        g.drawString(mc.font, "MAHORAGA, the Divine General   adapted to " + kinds + " kinds of damage", 8, y, 0xFFD870);
-        g.drawString(mc.font, "[" + pk + "] Sword of Extermination" + cd(c0), 8, y - 11, c0 > 0 ? 0xFF8080 : 0xCCCCCC);
-        g.drawString(mc.font, "Shift+[" + pk + "] Divine Rush" + cd(c1), 8, y - 22, c1 > 0 ? 0xFF8080 : 0xCCCCCC);
-        g.drawString(mc.font, "[" + sk + "] Wheel Turn (adapt to the last damage, heal 8 hearts)" + cd(c2), 8, y - 33, c2 > 0 ? 0xFF8080 : 0xCCCCCC);
-        g.drawString(mc.font, "Shift+[" + sk + "] show what the wheel has adapted to", 8, y - 44, 0xCCCCCC);
+        String pk = keyName(find("primary_active")), sk = keyName(find("secondary_active")), mk = keyName(mc.options.keySaveHotbarActivator);
+        int f = Math.max(0, Math.min(2, form));
+        String[][] modeNames = MahoragaSkills.MODES;
+        int m = Math.max(0, Math.min(modeNames[f].length - 1, mode));
+        String[] sn = MahoragaSkills.NAMES[f][m];
+        int[] cds = {c0, c1, c2, c3};
+        String[] keys = {"[" + pk + "] ", "Shift+[" + pk + "] ", "[" + sk + "] ", "Shift+[" + sk + "] "};
+        int color = f == 2 ? 0xFF5050 : f == 1 ? 0xFFA040 : 0xFFD870;
+        int x = 8, y = height - 72;
+        for (int i = 3; i >= 0; i--)
+            g.drawString(mc.font, keys[i] + sn[i] + cd(cds[i]), x, y + (3 - i) * -11 + 33, cds[i] > 0 ? 0xFF8080 : 0xDDDDDD);
+        g.drawString(mc.font, MahoragaSkills.FORMS[f] + " : " + modeNames[f][m] + "   [" + mk + "] switch mode", x, y - 11, color);
+        g.drawString(mc.font, "Adapted: " + kinds + " kinds complete", x, y - 22, 0xAAAAAA);
+        int n = Math.min(names.size(), pcts.size());
+        for (int i = 0; i < n; i++) {
+            int py = y - 36 - i * 12;
+            int p = Math.max(0, Math.min(100, pcts.get(i)));
+            g.fill(x, py, x + 60, py + 8, 0xFF303030);
+            g.fill(x, py, x + 60 * p / 100, py + 8, p >= 100 ? 0xFFFFD040 : 0xFFB08020);
+            g.drawString(mc.font, names.get(i) + " " + p + "%", x + 64, py, p >= 100 ? 0xFFFFD870 : 0xCCCCCC);
+        }
     }
 
     // ------------------------------------------------------------------ the wheel above the head
@@ -140,16 +160,19 @@ public final class MahoragaClient {
 
         @Override
         public void render(PoseStack ps, MultiBufferSource buf, int light, AbstractClientPlayer p, float ls, float lsa, float pt, float age, float yaw, float pitch) {
-            Integer t = WHEEL.get(p.getUUID());
-            if (t == null || p.isInvisible()) return;
-            float target = t * 45.0F;
+            int[] w = WHEEL.get(p.getUUID());
+            if (w == null || p.isInvisible()) return;
+            int fm = Math.max(0, Math.min(2, w[1]));
+            float sc = fm == 2 ? 1.6F : fm == 1 ? 1.3F : 1.0F;
+            float target = w[0] * 45.0F;
             float cur = ANGLE.getOrDefault(p.getUUID(), target);
             cur += (target - cur) * 0.12F; // the wheel turns smoothly, one click per adaptation
             ANGLE.put(p.getUUID(), cur);
             VertexConsumer vc = buf.getBuffer(RenderType.entityCutoutNoCull(TEX));
             int full = 15728880;
             ps.pushPose();
-            ps.translate(0, -0.95, 0.12); // floats above the head, y points down in this space
+            ps.translate(0, -0.95 - (sc - 1.0F) * 0.5F, 0.12); // floats above the head, y points down in this space
+            ps.scale(sc, sc, sc);
             ps.mulPose(Axis.ZP.rotationDegrees(cur));
             PoseStack.Pose pose = ps.last();
             for (int i = 0; i < 32; i++) { // the ring
@@ -166,6 +189,18 @@ public final class MahoragaClient {
             for (int i = 0; i < 12; i++) { // the hub
                 double a0 = i * Math.PI / 6, a1 = (i + 1) * Math.PI / 6;
                 quad(vc, pose, Vec3.ZERO, new Vec3(Math.cos(a0) * 0.1, Math.sin(a0) * 0.1, 0), new Vec3(Math.cos(a1) * 0.1, Math.sin(a1) * 0.1, 0), Vec3.ZERO, full);
+            }
+            if (fm >= 1) { // a second ring turns the other way
+                ps.pushPose();
+                ps.translate(0, 0, -0.02);
+                ps.mulPose(Axis.ZP.rotationDegrees(-2.0F * cur));
+                PoseStack.Pose p2 = ps.last();
+                for (int i = 0; i < 32; i++) {
+                    double a0 = i * Math.PI / 16, a1 = (i + 1) * Math.PI / 16;
+                    quad(vc, p2, new Vec3(Math.cos(a0) * 0.78, Math.sin(a0) * 0.78, 0), new Vec3(Math.cos(a1) * 0.78, Math.sin(a1) * 0.78, 0),
+                            new Vec3(Math.cos(a1) * 0.72, Math.sin(a1) * 0.72, 0), new Vec3(Math.cos(a0) * 0.72, Math.sin(a0) * 0.72, 0), full);
+                }
+                ps.popPose();
             }
             ps.popPose();
         }
