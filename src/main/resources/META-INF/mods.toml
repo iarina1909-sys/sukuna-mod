@@ -3,7 +3,7 @@ loaderVersion="[47,)"
 license="All Rights Reserved"
 [[mods]]
 modId="mahoraga"
-version="1.0.0"
+version="2.0.0"
 displayName="Mahoraga origin"
 description="The Mahoraga origin: the Divine General who adapts to everything"
 [[dependencies.mahoraga]]
